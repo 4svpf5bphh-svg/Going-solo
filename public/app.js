@@ -2,6 +2,7 @@
 import GS from './engine.js';
 import ICONS from './icons.js';
 import { paper, shoot, album, missing, quirk, where } from './daft.js';
+import { develop, dateFor } from './retro.js';
 {
 const $ = s => document.querySelector(s), app = $('#app');
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -168,7 +169,7 @@ function vPass(id) {
   <img src="${esc(face(id, i))}" alt="Your band photo">
   <h1>${ic(INST[i])}${r.role}</h1><p class="called">${esc(g.seats[i].n)}, ${esc(g.band)}</p>${canSnap(id) ? `<div class="brief"><span>${has ? 'You were told' : 'The photographer says'}</span><p>\u201C${PROMPT[i]}\u201D</p></div>` : ''}
   <dl><div><dt>${ic('zap')}Your edge</dt><dd>${r.perk}</dd></div><div><dt>${ic('wand-sparkles')}Your trick, once per tour</dt><dd><b>${r.trick}.</b> ${r.trickD}</dd></div></dl></article></div>
-  <div class="pad st" style="padding-top:20px">${canSnap(id) && !busy ? `<div class="two">${has ? fileBtn('b', 'image', 'Swap it', '', 'snap') + '<button class="btn b" data-a="noface">Use the band art</button>' : '<button class="btn b" style="grid-column:1/-1" data-a="enter">Skip it and use the band art</button>'}</div><p class="dim">Your photo gets printed in black and white and follows you all round the tour. ${isLocal(id) ? 'It stays on this phone.' : 'Your bandmates will see it. It\u2019s deleted with the band, 60 days after anyone last plays.'}</p>` : ''}
+  <div class="pad st" style="padding-top:20px">${canSnap(id) && !busy ? `<div class="two">${has ? fileBtn('b', 'image', 'Swap it', '', 'snap') + '<button class="btn b" data-a="noface">Use the band art</button>' : '<button class="btn b" style="grid-column:1/-1" data-a="enter">Skip it and use the band art</button>'}</div><p class="dim">Your photo gets the full 2004 digital camera treatment and follows you all round the tour. ${isLocal(id) ? 'It stays on this phone.' : 'Your bandmates will see it. It\u2019s deleted with the band, 60 days after anyone last plays.'}</p>` : ''}
   ${isLocal(id) ? '' : `<button class="lnk" data-a="copykey">Copy your private link, to play on another device</button>`}
   ${fresh1 ? `<button class="lnk" data-a="redeal">Deal me a different role</button>` : ''}</div>
   <div class="dock">${busy ? '<button class="btn" disabled>Developing\u2026</button>' : canSnap(id) && !has ? fileBtn('', 'camera', 'Take your selfie', '', 'snap') : `<button class="btn" data-a="enter">${!g.start ? 'Meet the band' : fresh1 ? 'Get in the van' : 'Back to the tour'}</button>`}</div>`;
@@ -516,18 +517,14 @@ app.addEventListener('submit', e => {
   busy = true; send('say', { to, x }).then(done, er => { el.value = x; ls.set('say:' + id, x); toast(er.say || 'That didn\u2019t send.'); }).finally(() => { busy = false; });
 });
 app.addEventListener('change', e => { if (e.target.classList.contains('file') && e.target.files[0]) photo(e.target.files[0], e.target.dataset.n || 'face'); });
-/* Band photo: cropped square, printed in high-contrast black and white */
+/* Selfies: cropped square and given the 2004 treatment before they leave the phone */
 function photo(file, slot) {
   dealt = false; const id = gid, me = seatOf(game(id));
   safely(async () => {
     const url = URL.createObjectURL(file), im = new Image(); im.src = url;
     try { await im.decode(); } catch { throw { say: 'That picture wouldn\u2019t open. Try another.' }; }
-    const n = 420, c = document.createElement('canvas'); c.width = c.height = n; const x = c.getContext('2d'), q = Math.min(im.naturalWidth, im.naturalHeight);
-    x.drawImage(im, (im.naturalWidth - q) / 2, (im.naturalHeight - q) * .35, q, q, 0, 0, n, n); URL.revokeObjectURL(url);
-    const px = x.getImageData(0, 0, n, n), a = px.data;
-    for (let i = 0; i < a.length; i += 4) { const X = (i / 4 % n) / n - .5, Y = Math.floor(i / 4 / n) / n - .45, l = .3 * a[i] + .59 * a[i + 1] + .11 * a[i + 2]; a[i] = a[i + 1] = a[i + 2] = ((l + 14) * (1 - (X * X + Y * Y) * .9) - 128) * 1.4 + 124 + (Math.random() - .5) * 22; }
-    x.putImageData(px, 0, 0);
-    if (isLocal(id)) { const p = c.toDataURL('image/jpeg', .72); games[id] = slot === 'face' ? { ...games[id], seats: { ...games[id].seats, [me]: { ...games[id].seats[me], p } } } : { ...games[id], shots: { ...games[id].shots, [slot]: p } }; saveLocal(); return; }
+    const c = await develop(im, dateFor(slot)); URL.revokeObjectURL(url);
+    if (isLocal(id)) { const p = c.toDataURL('image/jpeg', .78); games[id] = slot === 'face' ? { ...games[id], seats: { ...games[id].seats, [me]: { ...games[id].seats[me], p } } } : { ...games[id], shots: { ...games[id].shots, [slot]: p } }; saveLocal(); return; }
     await send('photo/' + slot, null, await new Promise(r => c.toBlob(r, 'image/jpeg', .8))); toast('Lovely. Horrible, but lovely.');
   });
 }

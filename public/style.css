@@ -155,3 +155,6 @@ figure{margin:0}
 /* the rest of the paper */
 .rag{margin-top:30px;border-top:5px solid #141011}.rag section{padding:14px 0;border-bottom:1px solid #cfc6b8}.rag h3{margin:0 0 6px}.rag section p{font-size:16px;line-height:1.45}.rag .ads p{padding:9px 11px;margin-top:8px;box-shadow:inset 0 0 0 1px #141011;font-size:15px}.foot{padding-top:12px;font-size:14px;color:#655a56}
 .lb div{flex-wrap:wrap}.lb div>i{flex:none!important}.lb div>b{margin-left:auto}.lb div::after{content:"";order:1;flex:0 0 100%;height:0}.lb div>i{order:2}
+/* the whole photo fits on the pass, with a slimmer banner under it */
+.pass img{aspect-ratio:1;object-position:50% 50%}.pass h1{font-size:clamp(25px,7.6vw,31px);padding:5px 12px 6px;gap:9px}
+.album img{transform:scale(1.16);transform-origin:50% 0}.poster img{aspect-ratio:1}
