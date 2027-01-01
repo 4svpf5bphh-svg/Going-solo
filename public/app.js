@@ -420,6 +420,8 @@ function draw() {
   const y = key === lastKey ? scrollY : 0, a = document.activeElement?.dataset, foc = a?.a ? `[data-a="${a.a}"][data-v="${a.v}"]` : '';
   lastHTML = html; app.innerHTML = html; document.body.style.background = '';
   if (k0.startsWith('van') && key !== lastKey) scrollTo(0, document.body.scrollHeight); else scrollTo(0, y);
+  /* From the second question on, start at the question, not back at the venue */
+  const q = key !== lastKey && /^gig\d+:[1-9]/.test(k0) && $('.steps'); if (q) scrollTo(0, q.getBoundingClientRect().top + scrollY - 14);
   if (foc && key === lastKey) try { app.querySelector(foc)?.focus({ preventScroll: true }); } catch {}
   lastKey = key;
 }
