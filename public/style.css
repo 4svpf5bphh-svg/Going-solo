@@ -175,3 +175,5 @@ figure{margin:0}
 /* Everyone's in black and white, like the band art. This also catches photos taken before the camera lost its colour */
 .face img,.pass img,.who img,.snap img{filter:grayscale(1)}
 @media(max-width:380px){.mine .ic{display:none}}
+/* music on and off */
+.noise{flex:none;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;padding:0!important;border:0;border-radius:4px;background:rgba(12,9,10,.72);color:#f5f1ea;font-size:19px}.noise[aria-pressed=false]{opacity:.75}.bar span{display:flex;gap:8px}.mast .noise{margin:-10px -6px -10px 2px}.passbg>.noise{position:absolute;top:8px;right:12px}

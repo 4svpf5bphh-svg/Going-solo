@@ -3,6 +3,7 @@ import GS from './engine.js';
 import ICONS from './icons.js';
 import { paper, shoot, album, missing, quirk, where } from './daft.js';
 import { develop, dateFor } from './retro.js';
+import music from './music.js';
 {
 const $ = s => document.querySelector(s), app = $('#app');
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -113,7 +114,7 @@ const bellCard = id => isLocal(id) || bellOn(id) ? '' : `<button class="bell" da
 function vBells() {
   const on = ls.get('bell') && canBell && Notification.permission === 'granted', no = canBell && Notification.permission === 'denied';
   const list = `<ul class="what"><li>A night\u2019s happened and it\u2019s your turn</li><li>Everyone\u2019s waiting for you</li><li>Time\u2019s nearly up</li><li>Somebody pokes you, or has a quiet word</li></ul>`;
-  return `<div class="pad st" style="padding-top:12px"><button class="lnk" data-a="unbells">Back</button><h1 style="font-size:44px">Notifications</h1>` + (on ? `<p><b>They\u2019re on for this phone.</b> You\u2019ll hear when:</p>${list}<button class="btn b" data-a="belltest" ${busy ? 'disabled' : ''}>${busy ? 'Shouting\u2026' : 'Send me a test'}</button><button class="lnk" data-a="belloff">Turn them off</button>`
+  return `<div class="pad st" style="padding-top:12px"><div class="row sp"><button class="lnk" data-a="unbells">Back</button>${noise()}</div><h1 style="font-size:44px">Notifications</h1>` + (on ? `<p><b>They\u2019re on for this phone.</b> You\u2019ll hear when:</p>${list}<button class="btn b" data-a="belltest" ${busy ? 'disabled' : ''}>${busy ? 'Shouting\u2026' : 'Send me a test'}</button><button class="lnk" data-a="belloff">Turn them off</button>`
     : no ? `<p><b>They\u2019re blocked on this phone.</b> ${isIOS ? 'Open Settings, then Notifications, find Going Solo and allow them.' : 'Allow notifications for this site in your browser\u2019s settings.'} Then come back here.</p>`
     : canBell ? `<p>We\u2019ll give you a shout when:</p>${list}<button class="btn" data-a="bellon" ${busy ? 'disabled' : ''}>${ic('bell')}${busy ? 'Asking your phone\u2026' : 'Turn on notifications'}</button>`
     : isIOS && !app1 ? `<p>iPhones only allow notifications from apps on your Home Screen, so put the game there first. It takes ten seconds.</p><ol class="what"><li>Open this page in <b>Safari</b>, if you\u2019re not there already.</li><li>Tap the <b>Share</b> button. You might need to tap the three dots first.</li><li>Choose <b>Add to Home Screen</b>, then <b>Add</b>.</li><li>Open <b>Going Solo</b> from your Home Screen and tap <b>Turn on notifications</b>.</li></ol><p class="dim">Your bands should come with you. If they don\u2019t, copy your private link below and paste it on the app\u2019s front page.</p>${gid && !isLocal(gid) && seatOf(games[gid]) >= 0 ? '<button class="btn b" data-a="copykey">Copy your private link</button>' : ''}<p class="dim">From then on, always play from the Home Screen.</p>`
@@ -130,6 +131,8 @@ const fimg = (id, i) => `<span class="face k${i}"><img src="${esc(face(id, i))}"
 const nameOf = (id, i) => GS.names(game(id) || {})[i];
 /* Every player has a colour and an instrument, used wherever their name appears */
 const ic = n => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n] || ''}</svg>`;
+/* Music on or off. It's on every screen that has room for it, and the phone remembers */
+const noise = () => `<button class="noise" data-a="music" aria-label="Music" aria-pressed="${music.on}">${ic(music.on ? 'volume-2' : 'volume-x')}</button>`;
 const INST = ['mic-vocal', 'guitar', 'drum', 'glasses'];
 const chip = (id, i) => `<span class="nm k${i}">${ic(INST[i])}${esc(nameOf(id, i))}</span>`;
 const mark = (id, i) => `<mark class="k${i}">${esc(nameOf(id, i))}</mark>`;
@@ -193,7 +196,7 @@ const ticket = id => { const g = game(id), st = status(id), s = tour(id); return
 function vHome() {
   const mine = Object.keys(games).filter(k => !isLocal(k) && seatOf(games[k]) >= 0).sort((a, b) => (games[b].at || 0) - (games[a].at || 0));
   const loc = games[LOCAL];
-  return `<header class="hero home"><img src="img/drums.jpg" alt=""><h1>Going Solo</h1><p style="font-size:19px;max-width:22em">Four bandmates. Six nights. Only one of you comes out of it rich.</p></header>
+  return `<header class="hero home"><img src="img/drums.jpg" alt=""><div class="bar"><span></span>${noise()}</div><h1>Going Solo</h1><p style="font-size:19px;max-width:22em">Four bandmates. Six nights. Only one of you comes out of it rich.</p></header>
   <div class="pad st" style="padding-top:16px">
     <button class="btn" data-a="new">Start a band with your mates</button>
     <button class="btn p" data-a="${loc ? 'open' : 'practice'}" data-v="${LOCAL}">${loc ? 'Back to your tour with the bots' : 'Play the bots now'}</button>
@@ -214,7 +217,7 @@ function vHome() {
 }
 function vForm() {
   const f = form, g = f.join && game(f.join);
-  return `<div class="pad st" style="padding-top:12px"><button class="lnk" data-a="home">Back</button>
+  return `<div class="pad st" style="padding-top:12px"><div class="row sp"><button class="lnk" data-a="home">Back</button>${noise()}</div>
   <h1 style="font-size:44px">${f.join ? 'Join ' + esc(g.band) : f.local ? 'Play the bots' : 'Start a band'}</h1>
   <label class="f">Your name<input type="text" id="f-name" maxlength="14" autocomplete="nickname" value="${esc(f.name)}"></label>
   ${f.join ? '' : `<label class="f">Band name<input type="text" id="f-band" maxlength="26" autocomplete="off" value="${esc(f.band)}"></label>`}
@@ -228,7 +231,7 @@ const fileBtn = (cls, icon, label, x, k) => `<label class="btn ${cls}"${busy ? '
 let dealt = false;
 function vPass(id) {
   const g = game(id), i = seatOf(g), s = tour(id), o = oldOf(id), mine = o ? o.match.filter(m => m.a === i || m.b === i) : [], q = s && GS.mission(s, s.p[i]), r = GS.roleOf(i, g.v), has = g.seats[i].p, fresh1 = isLocal(id) && !Object.keys(moves[id] || {}).length;
-  return `<div class="passbg k${i}"><div class="strap"></div><article class="pass${dealt ? ' drop' : ''}"><div class="hole"></div>
+  return `<div class="passbg k${i}"><div class="strap"></div>${noise()}<article class="pass${dealt ? ' drop' : ''}"><div class="hole"></div>
   <div class="row sp"><h2>Backstage pass</h2><span class="aaa">All areas</span></div>
   <img src="${esc(face(id, i))}" alt="Your band photo">
   <h1>${ic(INST[i])}${r.role}</h1><p class="called">${esc(g.seats[i].n)}, ${esc(g.band)}</p>${canSnap(id) ? `<div class="brief"><span>${has ? 'You were told' : 'The photographer says'}</span><p>\u201C${PROMPT[i]}\u201D</p></div>` : ''}
@@ -241,7 +244,7 @@ function vPass(id) {
 function vLobby(id) {
   const g = game(id), me = seatOf(g), seated = [0, 1, 2, 3].filter(i => g.seats?.[i]), n = seated.length, host = g.host, mine = me >= 0 && g.seats[me].rdy, yet = seated.filter(i => !g.seats[i].rdy);
   const note = n < 4 && !g.fill ? (host ? 'The tour starts when all four of you are ready. Not expecting anyone else? Let bots fill in.' : 'The tour starts when all four places are filled and everyone\u2019s ready.') : yet.length ? 'The tour starts the moment everyone\u2019s ready.' : 'Off we go\u2026';
-  return `<header class="hero gig"><img src="img/table.jpg" alt=""><div class="bar"><button data-a="home">All tours</button></div><h1>${esc(g.band)}</h1><p>${g.old ? 'Tour ' + (g.old.tours + 1) + '. ' : ''}${n} of 4 in the band, ${n - yet.length} ready</p></header>
+  return `<header class="hero gig"><img src="img/table.jpg" alt=""><div class="bar"><button data-a="home">All tours</button>${noise()}</div><h1>${esc(g.band)}</h1><p>${g.old ? 'Tour ' + (g.old.tours + 1) + '. ' : ''}${n} of 4 in the band, ${n - yet.length} ready</p></header>
   <div class="pad st"><div>${ROLES.map((r, i) => { const s = g.seats?.[i]; return `<div class="seat">${fimg(id, i)}<span>${s ? chip(id, i) : '<b>Nobody yet</b>'}<br><span class="dim sm">${r.role}${i === me ? ', you' : ''}</span></span><span class="r ${s && s.rdy ? '' : 'dim'}">${s ? (s.rdy ? 'Ready' : 'Not ready') : g.fill ? 'Bot' : 'Empty'}</span></div>`; }).join('')}</div>
   <p class="dim">${g.old?.away.length ? `Not back yet: ${g.old.away.map(esc).join(', ')}. ` : ''}${note}</p>
   ${oldCard(id, g.old)}
@@ -263,7 +266,7 @@ function readyLine(id, s, me) {
 }
 
 /* ----- a night on tour ----- */
-const head = (id, s, t, sub) => `<header class="hero gig"><img src="img/v${t}.jpg" alt=""><div class="bar"><button data-a="home">All tours</button><button data-a="rules">Rules</button></div><h1>${STOPS[t - 1].v}</h1><p>Night ${t} of 6, ${STOPS[t - 1].c}${sub ? '. ' + sub : ''}</p><div class="tour">${STOPS.map((_, i) => `<i class="${i + 1 < t ? 'd' : i + 1 === t ? 'n' : ''}"></i>`).join('')}</div></header>`;
+const head = (id, s, t, sub) => `<header class="hero gig"><img src="img/v${t}.jpg" alt=""><div class="bar"><button data-a="home">All tours</button><span>${noise()}<button data-a="rules">Rules</button></span></div><h1>${STOPS[t - 1].v}</h1><p>Night ${t} of 6, ${STOPS[t - 1].c}${sub ? '. ' + sub : ''}</p><div class="tour">${STOPS.map((_, i) => `<i class="${i + 1 < t ? 'd' : i + 1 === t ? 'n' : ''}"></i>`).join('')}</div></header>`;
 function unread(id) { const me = seatOf(game(id)), seen = ls.get('chat:' + id, 0); return msgs(id).filter(m => m.f !== me && m.t > seen).length; }
 const tabs = id => { const n = unread(id); return `<div class="tabs" role="tablist">${[['gig', 'Tonight'], ['van', 'The van'], ['band', 'The band']].map(([k, l]) => `<button role="tab" data-a="tab" data-v="${k}" aria-selected="${tab === k}">${l}${k === 'van' && n && tab !== 'van' ? `<span class="dot">${n}</span>` : ''}</button>`).join('')}</div>` + roleStrip(id); };
 /* Your secret mission: how it's going, and the whole story */
@@ -375,7 +378,7 @@ function backPage(id, H) {
 function vPress(id, s, n, me) {
   const H = s.hist[n - 1], st = STOPS[n - 1], act = s.p.filter(p => !p.solo || p.solo >= n), notes = me >= 0 ? H.notes[me] : [], last = n === s.hist.length;
   const crowd = act.length > 1 ? `${H.plays} of ${act.length} played hard${H.phones ? `, and ${H.phones} phoned it in` : ''}.` : '';
-  return `<div class="mast"><div class="row sp"><span>Night ${n}, ${st.c}</span><span>45p</span></div><h2>Feedback</h2></div>
+  return `<div class="mast"><div class="row sp"><span>Night ${n}, ${st.c}</span><span class="row">45p${noise()}</span></div><h2>Feedback</h2></div>
   <article class="sheet"><h1>${tell(id, H.head)}</h1><img class="big" src="img/${H.img}.jpg" alt=""><ul>${H.news.slice().sort((a, b) => ORDER.indexOf(a.k) - ORDER.indexOf(b.k)).map(x => `<li>${tell(id, x.x)}</li>`).join('')}${crowd ? `<li>${crowd}${H.encore ? ' There was an encore.' : ''}</li>` : ''}</ul>
   ${photoCall(id, s, H, me)}
   ${H.two ? `<h3>${{ share: 'They both shared', grab: mark(id, H.lead) + ' grabbed it', both: 'They both grabbed it' }[H.two]}</h3><p class="dim sm">With two of you left there\u2019s no vote. The takings came to ${money(H.gate)}${H.two === 'both' ? ' after the promoter helped themselves to half' : ''}.</p>` : act.length > 1 ? `<h3>${mark(id, H.lead)} held the purse</h3><p class="dim sm">${act.map(p => esc(nameOf(id, p.i)) + ' ' + H.votes[p.i]).join(', ')} in the vote${H.tie ? '. It was a tie, so it went to whoever had the least cash' : ''}. The takings were declared at ${money(H.gate)}. The promoter had expected ${money(H.est[0])} to ${money(H.est[1])}.</p>` : ''}
@@ -457,7 +460,7 @@ function vEnd(id, s, me) {
   const aw = []; const snake = cnt(p => p.sabs + s.hist.filter(H => H.mv[p.i].pw && p.i > 1).length), liar = cnt(p => p.liar), skim = cnt(p => s.hist.reduce((n, H) => n + (H.lead === p.i && !H.busted ? H.skim : 0), 0)), grass = cnt(p => s.hist.filter(H => H.mv[p.i].b === 'tip').length), hard = cnt(p => s.hist.filter(H => H.mv[p.i].st === 'play').length);
   if (snake.n) aw.push(['The snake', N(snake.i), snake.n + (snake.n > 1 ? ' acts' : ' act') + ' of sabotage']); if (liar.n) aw.push(['The liar', N(liar.i), 'caught breaking ' + liar.n + (liar.n > 1 ? ' promises' : ' promise')]);
   if (skim.n) aw.push(['The accountant', N(skim.i), 'quietly skimmed ' + money(skim.n)]); if (grass.n) aw.push(['A source close to the band', N(grass.i), 'rang the papers ' + (grass.n > 1 ? grass.n + ' times' : 'once')]); if (hard.n) aw.push(['The professional', N(hard.i), 'played hard on ' + hard.n + (hard.n > 1 ? ' nights' : ' night')]);
-  return `<header class="hero gig" style="min-height:360px"><img src="img/${img}.jpg" alt="" style="object-position:${img === 'amp' ? '33%' : '50%'} 100%"><div class="bar"><button data-a="home">All tours</button></div><p>${s.collapsed ? 'The tour died in ' + STOPS[s.collapsed - 1].c : s.empty ? 'The band ran out of members' : 'Download Festival, June 2004'}</p><h1 style="font-size:clamp(44px,14vw,76px)">${esc(nameOf(id, w.i))} wins</h1><p>${w.i === me ? 'That\u2019s you. ' : ''}${wp.solo ? 'Quit on night ' + wp.solo + ' and never looked back.' : s.collapsed ? 'The least broke person in a broken band.' : 'Stayed to the end and still came out on top.'}</p></header>
+  return `<header class="hero gig" style="min-height:360px"><img src="img/${img}.jpg" alt="" style="object-position:${img === 'amp' ? '33%' : '50%'} 100%"><div class="bar"><button data-a="home">All tours</button>${noise()}</div><p>${s.collapsed ? 'The tour died in ' + STOPS[s.collapsed - 1].c : s.empty ? 'The band ran out of members' : 'Download Festival, June 2004'}</p><h1 style="font-size:clamp(44px,14vw,76px)">${esc(nameOf(id, w.i))} wins</h1><p>${w.i === me ? 'That\u2019s you. ' : ''}${wp.solo ? 'Quit on night ' + wp.solo + ' and never looked back.' : s.collapsed ? 'The least broke person in a broken band.' : 'Stayed to the end and still came out on top.'}</p></header>
   <div class="pad">${regroup(id) ? `<div class="ev" style="margin:18px 0"><b>The band\u2019s getting back together</b>${isBack(id) ? 'You\u2019re in. Off you go.' : 'There\u2019s a place for you, if you\u2019re quick.'}</div>` : ''}${O.top}<div>${T.map((x, n) => { const p = s.p[x.i], dn = GS.dirtOn(s, x.i), pv = s.collapsed ? 0 : Math.round(p.pts * GS.ptValue(s.hype, p)); return `<div class="rank k${x.i}"><div class="row">${fimg(id, x.i)}<h3 class="g">${N(x.i)}</h3><h3>${money(x.w)}</h3></div><div class="track"><b style="width:${Math.max(0, x.w) / max * 100}%"></b></div><p class="dim sm" style="margin-top:6px">${money(p.cash)} cash${p.solo ? ', including a solo deal of ' + money(p.deal) : ''}${p.off > 0 ? ', including ' + money(p.off) + ' nobody knew about' : ''}${pv ? ', plus ' + money(pv) + ' from ' + p.pts + ' album points' : ''}${p.bonus ? ', plus ' + money(p.bonus) + ' for a secret mission' : ''}${p.bet ? (p.bet > 0 ? ', plus ' : ', less ') + money(Math.abs(p.bet)) + (p.bet > 0 ? ' won' : ' lost') + ' in grudge matches' : ''}${dn ? ', less ' + money(dn * GS.DIRT) + ' to hush up ' + dirtN(dn) : ''}.</p></div>`; }).join('')}</div>
   <h2 class="gap" style="margin-bottom:6px">Where are they now?</h2>${WH.map(x => `<div class="seat">${fimg(id, x.i)}<span>${N(x.i)}<br>${x.x[0].toUpperCase() + x.x.slice(1)}</span></div>`).join('')}
   ${s.p.some(p => p.solo) ? `<h2 class="gap" style="margin-bottom:12px">In the bargain bin</h2><div class="bin">${s.p.filter(p => p.solo).map(p => albumArt(id, p.i, p.solo)).join('')}</div>` : ''}
@@ -469,7 +472,7 @@ function vEnd(id, s, me) {
   <button class="btn b gap" data-a="copyend">Share the result</button></div>
   <div class="dock"><button class="btn" data-a="again">${busy ? 'Ringing round\u2026' : isLocal(id) ? 'Tour again' : isBack(id) ? 'To the new tour' : regroup(id) ? 'Get back in the van' : 'Get the band back together'}</button></div>`;
 }
-const vRules = (v, v2 = v > 1) => `<div class="pad st" style="padding-top:12px"><button class="lnk" data-a="unrules">Back to the tour</button><h1 style="font-size:44px">The rules</h1>
+const vRules = (v, v2 = v > 1) => `<div class="pad st" style="padding-top:12px"><div class="row sp"><button class="lnk" data-a="unrules">Back to the tour</button>${noise()}</div><h1 style="font-size:44px">The rules</h1>
 <h2>Winning</h2><p>The richest person wins. You\u2019re worth your cash, plus your album points, minus ${money(GS.DIRT)} for every piece of dirt your bandmates still hold on you.</p>
 <h2>Hype</h2><p>Everyone shares it. It sets how much each gig takes and what album points are worth at the end. Every venue is a tougher crowd, so it falls unless people play hard. At zero the tour is cancelled, album points are worthless and everyone still in the band owes £60k.</p>
 <h2>Heat</h2><p>How much the press wants you, and only you. With enough of it you can quit on nights 3, 4 or 5. If two of you quit on the same night, both deals are halved. You see your own number, but only a rough idea of everyone else\u2019s.</p>
@@ -489,7 +492,7 @@ function view() {
   if (!g) return ['home', vHome()];
   if (page === 'pass' && seatOf(g) >= 0) return ['pass' + seatOf(g), vPass(gid)];
   if (!g.start) return ['lobby', vLobby(gid)];
-  if (seatOf(g) < 0) return ['watch', `<header class="hero gig"><img src="img/bus.jpg" alt=""><div class="bar"><button data-a="home">All tours</button></div><h1>${esc(g.band)}</h1><p>They\u2019ve left without you</p></header><div class="pad st"><p>This tour is already under way and there\u2019s no room in the van. Start your own band. It\u2019ll show them.</p></div>`];
+  if (seatOf(g) < 0) return ['watch', `<header class="hero gig"><img src="img/bus.jpg" alt=""><div class="bar"><button data-a="home">All tours</button>${noise()}</div><h1>${esc(g.band)}</h1><p>They\u2019ve left without you</p></header><div class="pad st"><p>This tour is already under way and there\u2019s no room in the van. Start your own band. It\u2019ll show them.</p></div>`];
   const s = tour(gid), me = seatOf(g), seen = ls.get('seen:' + gid, 0);
   if (rules) return ['rules', vRules(tour(gid).v)];
   if (issue && issue <= s.hist.length) return ['issue' + issue, vPress(gid, s, issue, me)];
@@ -501,8 +504,18 @@ function view() {
   if (tab === 'band') return ['band', vBand(gid, s, me)];
   return ['gig' + s.t + ':' + (s.wait.includes(me) ? step : 'w'), vGig(gid, s, me)];
 }
+/* The tune for each screen. In the evening it depends on the night, and once you've played it's back to waiting in the van */
+function tuneFor(k) {
+  if (k === 'home' || k.startsWith('form')) return 'title';
+  if (k === 'lobby' || k.startsWith('pass')) return 'van';
+  if (/^(press|issue)/.test(k)) return 'press';
+  if (!/^(end|slip|van|band|gig)/.test(k)) return '';
+  const s = tour(gid), me = seatOf(game(gid));
+  if (k === 'end') return GS.table(s)[0].i === me ? 'win' : 'flop';
+  return !s.wait.includes(me) ? 'van' : s.t < 4 ? 'gig' : 'late';
+}
 function draw() {
-  const [k0, html] = view(), key = page + gid + k0;
+  const [k0, html] = view(), key = page + gid + k0; music.suits(tuneFor(k0));
   if (html === lastHTML) return;
   const y = key === lastKey ? scrollY : 0, a = document.activeElement?.dataset, foc = a?.a ? `[data-a="${a.a}"][data-v="${a.v}"]` : '';
   lastHTML = html; app.innerHTML = html; document.body.style.background = '';
@@ -543,6 +556,7 @@ const linkTo = id => '\n' + LINK + (isLocal(id) ? '' : '#' + id);
 const share = async (x, ok) => { if (navigator.share && matchMedia('(pointer:coarse)').matches) { try { return await navigator.share({ text: x }); } catch (e) { if (e?.name === 'AbortError') return; } } copy(x, ok); };
 const A = {
   home() { form = null; go('home'); },
+  music() { ls.set('music', !music.on); music.turn(!music.on); draw(); },
   open(v) { go('game', v); },
   new() { form = newForm({}); page = 'form'; draw(); },
   practice() { form = newForm({ local: true }); page = 'form'; draw(); },
@@ -642,6 +656,7 @@ function arrive() {
   if (id !== gid || key || page === 'home') go('game', id); return true;
 }
 addEventListener('hashchange', arrive);
+music.turn(ls.get('music', true));
 if (!arrive()) go('home');
 quietly();
 setInterval(() => { if (page === 'game' && tab === 'gig' && !document.hidden) fresh(); }, 60000);
