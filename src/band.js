@@ -4,7 +4,7 @@ import { redact } from './redact.js';
 import { push, goodSub } from './push.js';
 
 /* One Durable Object per band. It holds the sealed envelopes, runs the nights and keeps the clock. */
-const RULES = 4, HOUR = 36e5, KEEP = 60 * 24 * HOUR, MAX_PHOTO = 220_000, MAX_JSON = 4096;
+const RULES = 5, HOUR = 36e5, KEEP = 60 * 24 * HOUR, MAX_PHOTO = 220_000, MAX_JSON = 4096;
 const TOK = ['\uE000', '\uE001', '\uE002', '\uE003'];
 const json = (o, status = 200) => Response.json(o, { status, headers: { 'cache-control': 'no-store' } });
 const say = (x, status = 409) => { throw { say: x, status }; };

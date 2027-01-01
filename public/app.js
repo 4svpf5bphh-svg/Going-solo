@@ -135,7 +135,10 @@ const chip = (id, i) => `<span class="nm k${i}">${ic(INST[i])}${esc(nameOf(id, i
 const mark = (id, i) => `<mark class="k${i}">${esc(nameOf(id, i))}</mark>`;
 const TOK = ['\uE000', '\uE001', '\uE002', '\uE003'];
 const tell = (id, x) => esc(x).replace(/[\uE000-\uE003]/g, c => mark(id, c.charCodeAt(0) - 0xE000));
-const opt = (a, v, on, title, d, x = {}) => `<button class="opt${x.bad ? ' bad' : ''}" data-a="${a}" data-v="${esc(v)}" aria-pressed="${!!on}" ${x.off ? 'disabled' : ''}>${x.img || (x.i ? `<i class="ib">${ic(x.i)}</i>` : '')}<span><b>${title}</b>${x.fx?.length ? `<em>${x.fx.map(f => `<u>${f}</u>`).join('')}</em>` : ''}${d ? `<span>${d}</span>` : ''}</span><i class="tick"></i></button>`;
+/* The button that gets your secret mission done, while there's still a mission to do */
+let quest = null;
+const isQuest = (a, v) => quest && quest.a === a && String(quest.v) === String(v);
+const opt = (a, v, on, title, d, x = {}) => `<button class="opt${x.bad ? ' bad' : ''}" data-a="${a}" data-v="${esc(v)}" aria-pressed="${!!on}" ${x.off ? 'disabled' : ''}>${x.img || (x.i ? `<i class="ib">${ic(x.i)}</i>` : '')}<span><b>${title}</b>${x.fx?.length ? `<em>${x.fx.map(f => `<u>${f}</u>`).join('')}</em>` : ''}${d ? `<span>${d}</span>` : ''}${isQuest(a, v) ? `<span class="qt">${ic('lock')}Your secret mission</span>` : ''}</span><i class="tick"></i></button>`;
 const who = (id, list, a, sel) => `<div class="who">${list.map(i => `<button data-a="${a}" data-v="${i}" class="k${i}" aria-pressed="${sel === i}"><img src="${esc(face(id, i))}" alt="">${ic(INST[i])}${esc(nameOf(id, i))}</button>`).join('')}</div>`;
 const mood = p => p.heat >= p.r.solo ? 'Could walk any night' : p.heat >= 40 ? 'Buzzing' : p.heat >= 25 ? 'Being talked about' : 'Quiet';
 const pledgeTxt = (id, p) => !p.pledge || p.pledge.k === 'none' ? 'Promised nothing' : p.pledge.k === 'even' ? 'Promises an even split' : `Promises to look after ${mark(id, p.pledge.m)}`;
@@ -184,6 +187,7 @@ function vHome() {
     <p><b>The band needs to survive.</b> Your album points are only worth something if there\u2019s Hype left at Download. If Hype hits zero, the tour is cancelled.</p>
     <p><b>You need to beat them.</b> The richest person at the end wins. From Glasgow onwards you can quit for a solo deal and leave the rest of them to it.</p>
     <p><b>Something stupid happens every other night.</b> Swans. Boiled eggs. A horse. Some of it changes the rules for the evening, so read the blue box.</p>
+    <p><b>Everyone\u2019s up to something.</b> You each get a secret mission, for bonus money. Nobody finds out what the others were doing until the tour\u2019s over.</p>
     <p><b>Lies cost money.</b> Cheat someone and they get dirt on you. Any they still hold at the end costs you ${money(GS.DIRT)} each.</p>
   </section>`;
 }
@@ -202,12 +206,12 @@ const canSnap = () => true;
 const fileBtn = (cls, icon, label, x, k) => `<label class="btn ${cls}"${busy ? ' aria-busy="true"' : ''}>${ic(icon)}${label}<input type="file" id="f-${k}" class="file" accept="image/*" ${x}></label>`;
 let dealt = false;
 function vPass(id) {
-  const g = game(id), i = seatOf(g), r = GS.roleOf(i, g.v), has = g.seats[i].p, fresh1 = isLocal(id) && !Object.keys(moves[id] || {}).length;
+  const g = game(id), i = seatOf(g), s = tour(id), q = s && GS.mission(s, s.p[i]), r = GS.roleOf(i, g.v), has = g.seats[i].p, fresh1 = isLocal(id) && !Object.keys(moves[id] || {}).length;
   return `<div class="passbg k${i}"><div class="strap"></div><article class="pass${dealt ? ' drop' : ''}"><div class="hole"></div>
   <div class="row sp"><h2>Backstage pass</h2><span class="aaa">All areas</span></div>
   <img src="${esc(face(id, i))}" alt="Your band photo">
   <h1>${ic(INST[i])}${r.role}</h1><p class="called">${esc(g.seats[i].n)}, ${esc(g.band)}</p>${canSnap(id) ? `<div class="brief"><span>${has ? 'You were told' : 'The photographer says'}</span><p>\u201C${PROMPT[i]}\u201D</p></div>` : ''}
-  <dl><div><dt>${ic('zap')}Your edge</dt><dd>${r.perk}</dd></div><div><dt>${ic('wand-sparkles')}Your trick, once per tour</dt><dd><b>${r.trick}.</b> ${r.trickD}</dd></div></dl></article></div>
+  <dl><div><dt>${ic('zap')}Your edge</dt><dd>${r.perk}</dd></div><div><dt>${ic('wand-sparkles')}Your trick, once per tour</dt><dd><b>${r.trick}.</b> ${r.trickD}</dd></div>${g.v > 4 ? `<div><dt>${ic('lock')}Your secret mission</dt><dd>${q ? misBlurb(id, q) : 'It\u2019ll be slid under your door when the van leaves.'}${s?.over ? '' : ' Don\u2019t tell the others.'}</dd></div>` : ''}</dl></article></div>
   <div class="pad st" style="padding-top:20px">${canSnap(id) && !busy ? `<div class="two">${has ? fileBtn('b', 'image', 'Swap it', '', 'snap') + '<button class="btn b" data-a="noface">Use the band art</button>' : '<button class="btn b" style="grid-column:1/-1" data-a="enter">Skip it and use the band art</button>'}</div><p class="dim">Your photo gets the full 2004 digital camera treatment and follows you all round the tour. ${isLocal(id) ? 'It stays on this phone.' : 'Your bandmates will see it. It\u2019s deleted with the band, 60 days after anyone last plays.'}</p>` : ''}
   ${isLocal(id) ? '' : `<button class="lnk" data-a="copykey">Copy your private link, to play on another device</button>`}
   ${fresh1 ? `<button class="lnk" data-a="redeal">Deal me a different role</button>` : ''}</div>
@@ -241,12 +245,15 @@ const head = (id, s, t, sub) => `<header class="hero gig"><img src="img/v${t}.jp
 const hypeBar = h => `<div class="hype"><span>${ic('megaphone')}Hype</span><span class="track"><b class="${h <= 25 ? 'lo' : ''}" style="width:${h}%"></b></span><span>${h}</span></div>`;
 function unread(id) { const me = seatOf(game(id)), seen = ls.get('chat:' + id, 0); return msgs(id).filter(m => m.f !== me && m.t > seen).length; }
 const tabs = id => { const n = unread(id); return `<div class="tabs" role="tablist">${[['gig', 'Tonight'], ['van', 'The van'], ['band', 'The band']].map(([k, l]) => `<button role="tab" data-a="tab" data-v="${k}" aria-selected="${tab === k}">${l}${k === 'van' && n && tab !== 'van' ? `<span class="dot">${n}</span>` : ''}</button>`).join('')}</div>` + roleStrip(id); };
+/* Your secret mission: how it's going, and the whole story */
+const misState = q => q.done ? money(q.pay) + ' in the bag' : q.dead ? 'Too late' : q.need > 1 ? `${q.n} of ${q.need}` : 'Not done yet';
+const misBlurb = (id, q) => `<b>${tell(id, q.d)}</b> ${q.done ? `Done. ${money(q.pay)} is yours when the tour ends.` : q.dead ? 'It can\u2019t be done now. They\u2019ve stopped answering the phone.' : `Worth ${money(q.pay)} when the tour ends.`} It\u2019s from ${tell(id, q.from)}.`;
 /* Who you are and what you can do, on every screen of the tour */
 function roleStrip(id) {
-  const s = tour(id), me = seatOf(game(id)); if (!s || me < 0) return ''; const p = s.p[me], r = p.r;
-  if (p.solo) return `<div class="role k${me}"><div class="rl">${ic(INST[me])}<b>Solo artist</b><span>Since night ${p.solo}</span></div></div>`;
+  const s = tour(id), me = seatOf(game(id)); if (!s || me < 0) return ''; const p = s.p[me], r = p.r, q = GS.mission(s, p), ml = q ? `<div class="ml">${ic('lock')}<b>${q.t}</b><span>${misState(q)}</span></div>` : '';
+  if (p.solo) return `<div class="role k${me}"><div class="rl">${ic(INST[me])}<b>Solo artist</b><span>Since night ${p.solo}</span></div>${ml}</div>`;
   const open = ls.get('role:' + id, s.t === 1), st = !p.trick ? 'Trick used' : s.t < 2 ? 'Trick from night 2' : r.trick;
-  return `<div class="role k${me}"><button class="rl" data-a="role" aria-expanded="${open}">${ic(INST[me])}<b>${r.role}</b><span>${p.trick && s.t > 1 ? ic('wand-sparkles') : ''}${st}</span><i>${open ? '\u2212' : '+'}</i></button>${open ? `<div class="rd"><p>${r.perk}</p><p class="${p.trick ? '' : 'used'}"><b>${r.trick}.</b> ${r.trickD}${p.trick ? '' : ' You\u2019ve used it.'}</p><button class="lnk" data-a="pass">See your backstage pass</button></div>` : ''}</div>`;
+  return `<div class="role k${me}"><button class="rl" data-a="role" aria-expanded="${open}">${ic(INST[me])}<b>${r.role}</b><span>${p.trick && s.t > 1 ? ic('wand-sparkles') : ''}${st}</span><i>${open ? '\u2212' : '+'}</i></button>${ml}${open ? `<div class="rd">${q && !(s.t === 1 && tab === 'gig' && step === 0 && s.wait.includes(me)) ? `<p>${misBlurb(id, q)} Only you can see this.</p>` : ''}<p>${r.perk}</p><p class="${p.trick ? '' : 'used'}"><b>${r.trick}.</b> ${r.trickD}${p.trick ? '' : ' You\u2019ve used it.'}</p><button class="lnk" data-a="pass">See your backstage pass</button></div>` : ''}</div>`;
 }
 
 const draft = (id, s) => { const k = 'draft:' + id + ':' + s.t, d = ls.get(k, {}); return { d, save() { ls.set(k, d); } }; };
@@ -270,7 +277,7 @@ function stepReady(k, d, s, me) {
 function vStep(id, s, me) {
   const { d } = draft(id, s), S = stepsFor(s, me); step = Math.min(step, S.length - 1);
   const k = S[step], p = s.p[me], act = GS.active(s), oth = act.filter(q => q.i !== me).map(q => q.i), ev = s.ev[s.t - 1], N = i => mark(id, i), est = GS.estimate(s), scout = ev.id === 'scout' ? 8 : 0;
-  let h = '', b = '';
+  let h = '', b = ''; const q = GS.mission(s, p); quest = q && !q.done && !q.dead ? q : null;
   if (k === 'vote') { h = 'Who should hold the purse?'; b = `<p class="dim">Most votes gets tonight\u2019s takings to divide up. You can\u2019t vote for yourself. A tie goes to whoever has the least cash${s.v > 1 ? ', going by the leaderboard' : ''}.</p>` + oth.map(i => { const q = s.p[i], B = GS.board(s, me), at = B.findIndex(x => x.i === i), bits = [NTH[at] + ' on ' + money(B[at].w), pledgeTxt(id, q).replace(/^P/, 'p')]; if (q.liar) bits.push('caught lying ' + (q.liar > 1 ? q.liar + ' times' : 'once')); if (p.dirt[i]) bits.push('you hold ' + dirtN(p.dirt[i])); return opt('vote', i, d.v === i, chip(id, i), bits.join(', '), { img: fimg(id, i) }); }).join(''); }
   const before = s.hist.length ? s.hist[s.hist.length - 1].mv[me].s : null;
   if (k === 'split' && GS.duel(s)) {
@@ -310,9 +317,11 @@ function vStep(id, s, me) {
 function vGig(id, s, me) {
   const p = s.p[me], ev = s.ev[s.t - 1], mineTurn = s.wait.includes(me);
   const evBox = `<div class="ev" style="margin-bottom:22px">${ev.img ? `<img src="img/${ev.img}.jpg" alt="">` : ''}<b>${ev.t}</b>${ev.d}</div>`;
+  /* Night 1: here's what you've been asked to do */
+  const q = GS.mission(s, p), slip = q && s.t === 1 ? `<div class="note slip"><small>Slid under your door. For your eyes only</small><p>${misBlurb(id, q)}</p></div>` : '';
   const top = `<div class="pad">${hypeBar(s.hype)}<div class="mine k${me}"><div><b>${money(p.cash)}</b><span>${ic('coins')}Cash</span></div><div><b>${p.pts}</b><span>${ic('disc-3')}Points</span></div><div><b>${p.solo ? 'Solo' : p.heat + '<small>/' + p.r.solo + '</small>'}</b><span>${ic('flame')}${p.solo ? 'Night ' + p.solo : 'Heat'}</span></div></div><button class="place" data-a="tab" data-v="band"><span>${gap(id, s, me)}</span><span>Standings</span></button></div>`;
   let b;
-  if (mineTurn) b = `<div class="pad gap">${step === 0 ? readyLine(id, s, me) : ''}${step === 0 ? evBox : ''}${vStep(id, s, me)}</div>`;
+  if (mineTurn) b = `<div class="pad gap">${step === 0 ? readyLine(id, s, me) : ''}${step === 0 ? slip + evBox : ''}${vStep(id, s, me)}</div>`;
   else {
     b = `<div class="pad st gap"><h2>You\u2019re ready</h2>${readyLine(id, s, me)}<div>${s.p.map(q => `<div class="seat">${fimg(id, q.i)}<span>${chip(id, q.i)}<br><span class="dim sm">${q.r.role}</span></span><span class="r ${s.wait.includes(q.i) ? '' : 'dim'}">${q.bot ? 'Bot' : s.wait.includes(q.i) ? 'Not ready' : 'Ready'}</span></div>`).join('')}</div>
     <p class="dim">${clockTxt(id)}. When time runs out, a stand-in plays for anyone who\u2019s missing.</p>
@@ -420,9 +429,10 @@ function vEnd(id, s, me) {
   if (snake.n) aw.push(['The snake', N(snake.i), snake.n + (snake.n > 1 ? ' acts' : ' act') + ' of sabotage']); if (liar.n) aw.push(['The liar', N(liar.i), 'caught breaking ' + liar.n + (liar.n > 1 ? ' promises' : ' promise')]);
   if (skim.n) aw.push(['The accountant', N(skim.i), 'quietly skimmed ' + money(skim.n)]); if (grass.n) aw.push(['A source close to the band', N(grass.i), 'rang the papers ' + (grass.n > 1 ? grass.n + ' times' : 'once')]); if (hard.n) aw.push(['The professional', N(hard.i), 'played hard on ' + hard.n + (hard.n > 1 ? ' nights' : ' night')]);
   return `<header class="hero gig" style="min-height:360px"><img src="img/${img}.jpg" alt="" style="object-position:${img === 'amp' ? '33%' : '50%'} 100%"><div class="bar"><button data-a="home">All tours</button></div><p>${s.collapsed ? 'The tour died in ' + STOPS[s.collapsed - 1].c : s.empty ? 'The band ran out of members' : 'Download Festival, June 2004'}</p><h1 style="font-size:clamp(44px,14vw,76px)">${esc(nameOf(id, w.i))} wins</h1><p>${w.i === me ? 'That\u2019s you. ' : ''}${wp.solo ? 'Quit on night ' + wp.solo + ' and never looked back.' : s.collapsed ? 'The least broke person in a broken band.' : 'Stayed to the end and still came out on top.'}</p></header>
-  <div class="pad"><div>${T.map((x, n) => { const p = s.p[x.i], dn = GS.dirtOn(s, x.i), pv = s.collapsed ? 0 : Math.round(p.pts * GS.ptValue(s.hype, p)); return `<div class="rank k${x.i}"><div class="row">${fimg(id, x.i)}<h3 class="g">${N(x.i)}</h3><h3>${money(x.w)}</h3></div><div class="track"><b style="width:${Math.max(0, x.w) / max * 100}%"></b></div><p class="dim sm" style="margin-top:6px">${money(p.cash)} cash${p.solo ? ', including a solo deal of ' + money(p.deal) : ''}${p.off > 0 ? ', including ' + money(p.off) + ' nobody knew about' : ''}${pv ? ', plus ' + money(pv) + ' from ' + p.pts + ' album points' : ''}${dn ? ', less ' + money(dn * GS.DIRT) + ' to hush up ' + dirtN(dn) : ''}.</p></div>`; }).join('')}</div>
+  <div class="pad"><div>${T.map((x, n) => { const p = s.p[x.i], dn = GS.dirtOn(s, x.i), pv = s.collapsed ? 0 : Math.round(p.pts * GS.ptValue(s.hype, p)); return `<div class="rank k${x.i}"><div class="row">${fimg(id, x.i)}<h3 class="g">${N(x.i)}</h3><h3>${money(x.w)}</h3></div><div class="track"><b style="width:${Math.max(0, x.w) / max * 100}%"></b></div><p class="dim sm" style="margin-top:6px">${money(p.cash)} cash${p.solo ? ', including a solo deal of ' + money(p.deal) : ''}${p.off > 0 ? ', including ' + money(p.off) + ' nobody knew about' : ''}${pv ? ', plus ' + money(pv) + ' from ' + p.pts + ' album points' : ''}${p.bonus ? ', plus ' + money(p.bonus) + ' for a secret mission' : ''}${dn ? ', less ' + money(dn * GS.DIRT) + ' to hush up ' + dirtN(dn) : ''}.</p></div>`; }).join('')}</div>
   <h2 class="gap" style="margin-bottom:6px">Where are they now?</h2>${WH.map(x => `<div class="seat">${fimg(id, x.i)}<span>${N(x.i)}<br>${x.x[0].toUpperCase() + x.x.slice(1)}</span></div>`).join('')}
   ${s.p.some(p => p.solo) ? `<h2 class="gap" style="margin-bottom:12px">In the bargain bin</h2><div class="bin">${s.p.filter(p => p.solo).map(p => albumArt(id, p.i, p.solo)).join('')}</div>` : ''}
+  ${wp.mis ? `<h2 class="gap" style="margin-bottom:6px">Secret missions</h2><p class="dim">Everyone had one. Nobody was supposed to mention it.</p>${s.p.map(p => { const q = GS.mission(s, p); return `<div class="seat">${fimg(id, p.i)}<span>${N(p.i)}<br><b>${q.t}.</b> ${tell(id, q.d)}<br><span class="dim sm">The note said it was from \u201C${tell(id, q.from)}\u201D.</span></span><span class="r ${q.done ? '' : 'dim'}">${q.done ? '+' + money(q.pay) : q.need > 1 ? q.n + ' of ' + q.need : 'Failed'}</span></div>`; }).join('')}` : ''}
   <h2 class="gap" style="margin-bottom:6px">For the record</h2>${aw.map(a => `<div class="seat"><span><b>${a[0]}</b><br><span class="dim sm">${a[2]}</span></span><span class="r">${a[1]}</span></div>`).join('')}
   <h2 class="gap" style="margin-bottom:6px">What really happened</h2><p class="dim" style="margin-bottom:12px">Every secret from the tour, unsealed.</p>${s.hist.map(H => `<details${H.t === s.hist.length ? ' open' : ''}><summary>Night ${H.t}, ${STOPS[H.t - 1].c}</summary><ul>${secrets(id, s, H)}</ul></details>`).join('')}
   <button class="btn b gap" data-a="copyend">Share the result</button></div>
@@ -436,7 +446,7 @@ const vRules = (v, v2 = v > 1) => `<div class="pad st" style="padding-top:12px">
 <h2>The leaderboard</h2><p>It shows what everyone would be worth if the tour ended now, going by what\u2019s public. Skimmed money and secret spending stay hidden until the end, so first place might not be first. If the takings look low, ask yourself why.</p>
 <h2>Dirt</h2><p>You get dirt on a bandmate who short-changes you, breaks a promise or gets caught. Use it to double a sabotage, or keep it and they pay at the end.</p>
 ${v2 ? `<h2>Pacts</h2><p>Cutting a mate in once is business. If the same two of you do it again, the others get dirt on both of you and Hype drops 4, then 8, then 12. Break a promise to do it and your mate gets dirt on them the first time too.</p><h2>Down to two</h2><p>If only two of you are left, there\u2019s no vote. You each secretly share or grab. Share and share is half each. Grab beats share, 70 to 30. If you both grab, the promoter keeps half.</p><h2>Last place</h2><p>From night 5, whoever\u2019s last on the leaderboard can sell a tell-all for ${money(GS.BOOK)}. It exposes a bandmate\u2019s hidden money or an old betrayal. There\u2019s one deal per tour.</p>` : ''}
-${v > 3 ? '<h2>Daft nights</h2><p>Every other night, something ridiculous happens. Some of it changes the rules for that night only. The blue box at the top of your turn always says how.</p>' : ''}<h2>The four of you</h2>${ROLES.map((_, i) => GS.roleOf(i, v)).map((r, i) => `<div class="band row"><img class="face k${i}" src="img/p${i}.jpg" alt=""><span class="sm"><b style="font-size:17px">${r.role}</b><br>${r.perk}<br><b>${r.trick}:</b> ${r.trickD}</span></div>`).join('')}</div>`;
+${v > 3 ? '<h2>Daft nights</h2><p>Every other night, something ridiculous happens. Some of it changes the rules for that night only. The blue box at the top of your turn always says how.</p>' : ''}${v > 4 ? '<h2>Secret missions</h2><p>Everyone gets one, and nobody else can see yours. It\u2019s always under your role at the top of the screen, and the button that does it is marked. Finish it and the money\u2019s added when the tour ends, even if the tour\u2019s cancelled. Go solo first and you can\u2019t finish it. Everyone\u2019s mission comes out at the end, so expect a conversation.</p>' : ''}<h2>The four of you</h2>${ROLES.map((_, i) => GS.roleOf(i, v)).map((r, i) => `<div class="band row"><img class="face k${i}" src="img/p${i}.jpg" alt=""><span class="sm"><b style="font-size:17px">${r.role}</b><br>${r.perk}<br><b>${r.trick}:</b> ${r.trickD}</span></div>`).join('')}</div>`;
 
 /* ---------- drawing ---------- */
 let bells = false, lastKey = '', issue = 0, rules = false, lastHTML = '';
@@ -507,7 +517,7 @@ const A = {
     keep(); const f = form; if (!f.name.trim()) return toast('What do they call you?'); 
     const name = f.name.trim().slice(0, 14), who = { u: uid, n: name }; ls.set('name', name);
     const deal = free => free[Math.floor(Math.random() * free.length)];
-    if (f.local) { const seat = deal([0, 1, 2, 3]); games[LOCAL] = { band: f.band.trim() || 'The Velvet Receipts', host: uid, at: Date.now(), clock: 24, seed: makeId() + Date.now(), seats: { [seat]: who }, v: 4, start: Date.now() }; moves[LOCAL] = {}; chats[LOCAL] = {}; delete cache[LOCAL]; ls.set('seen:' + LOCAL, 0); ls.set('chat:' + LOCAL, Date.now()); for (let t = 1; t < 7; t++) ls.set('draft:' + LOCAL + ':' + t, {}); saveLocal(); form = null; dealt = true; return go('pass', LOCAL); }
+    if (f.local) { const seat = deal([0, 1, 2, 3]); games[LOCAL] = { band: f.band.trim() || 'The Velvet Receipts', host: uid, at: Date.now(), clock: 24, seed: makeId() + Date.now(), seats: { [seat]: who }, v: 5, start: Date.now() }; moves[LOCAL] = {}; chats[LOCAL] = {}; delete cache[LOCAL]; ls.set('seen:' + LOCAL, 0); ls.set('chat:' + LOCAL, Date.now()); for (let t = 1; t < 7; t++) ls.set('draft:' + LOCAL + ':' + t, {}); saveLocal(); form = null; dealt = true; return go('pass', LOCAL); }
     safely(async () => {
       if (f.join) { const v = await api(f.join, 'join', { name }); keepKey(f.join); gid = f.join; take(gid, v); }
       else { const v = await api('', '', { name, band: f.band, clock: f.clock }); keys[v.id] = keys.new; delete keys.new; ls.set('keys', keys); gid = v.id; take(gid, v); }
