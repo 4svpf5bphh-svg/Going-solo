@@ -21,3 +21,6 @@ for (let n = 0; n < 1500; n++) {
 }
 assert.equal(paid.size, GS.MISSIONS.length);
 console.log('engine ok');
+/* Every mission and daft night has its picture */
+import { existsSync } from 'node:fs';
+for (const n of [...GS.MISSIONS.map(m => 'm-' + m.id), ...GS.DAFT.map(d => d.img)]) assert(existsSync(new URL('../public/img/' + n + '.jpg', import.meta.url)), n + '.jpg is missing');

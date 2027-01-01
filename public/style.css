@@ -165,3 +165,5 @@ figure{margin:0}
 .ml{display:flex;align-items:center;gap:8px;min-height:38px;padding:6px 18px;background:#141011;color:var(--ink);font-size:15px}.ml .ic{color:var(--k)}.ml span{margin-left:auto;font-weight:700;color:var(--k);text-align:right}
 .role .ml+.rd{padding-top:10px}.opt .qt{font-weight:700;color:var(--ink)}.qt .ic{margin-right:5px}.opt[aria-pressed=true]>span>.qt{color:var(--pink)}
 .slip{margin:0 0 22px}.slip b{font-weight:400}.slip mark{font-weight:400}
+.slip img{width:calc(100% + 36px);max-width:none;margin:-18px -18px 14px;aspect-ratio:4/3;object-fit:cover}
+.mis{margin-top:14px;border-radius:4px;overflow:hidden;background:var(--slab)}.mis>img{width:100%;aspect-ratio:4/3;object-fit:cover}.mis .seat{padding:12px}
