@@ -1,1 +1,1 @@
-{"name":"Going Solo","short_name":"Going Solo","start_url":"/","display":"standalone","background_color":"#130f10","theme_color":"#130f10","icons":[{"src":"img/icon.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}]}
+{"id":"/","name":"Going Solo","short_name":"Going Solo","start_url":"/","display":"standalone","background_color":"#130f10","theme_color":"#130f10","icons":[{"src":"img/icon.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}],"scope":"/"}

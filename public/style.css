@@ -158,3 +158,6 @@ figure{margin:0}
 /* the whole photo fits on the pass, with a slimmer banner under it */
 .pass img{aspect-ratio:1;object-position:50% 50%}.pass h1{font-size:clamp(25px,7.6vw,31px);padding:5px 12px 6px;gap:9px}
 .album img{transform:scale(1.16);transform-origin:50% 0}.poster img{aspect-ratio:1}
+/* notifications */
+.bell{display:flex;align-items:center;gap:14px;width:100%;padding:13px 16px;border:0;border-radius:4px;background:var(--lamp);color:#0e2229;text-align:left;line-height:1.35}.bell .ic{font-size:25px}.bell b{display:block;font-size:17px}.bell span span{font-size:14px}
+.what{margin:0;padding-left:22px}.what li{margin:8px 0}

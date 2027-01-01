@@ -1,5 +1,6 @@
 import { Band } from './band.js';
-export { Band };
+import { Keys } from './push.js';
+export { Band, Keys };
 
 const ID = /^[a-z]{8}$/;
 const json = (o, status = 200) => Response.json(o, { status, headers: { 'cache-control': 'no-store' } });
@@ -8,6 +9,7 @@ const makeId = () => [...crypto.getRandomValues(new Uint8Array(8))].map(b => 'ab
 export default {
   async fetch(req, env) {
     const url = new URL(req.url), part = url.pathname.split('/').filter(Boolean); // api, band, id, action, extra
+    if (url.pathname === '/api/key') return json({ key: await env.KEYS.getByName('vapid').pub() });
     if (part[0] !== 'api' || part[1] !== 'band') return json({ say: 'Nothing here.' }, 404);
     /* Only our own pages may change anything */
     const from = req.headers.get('origin');

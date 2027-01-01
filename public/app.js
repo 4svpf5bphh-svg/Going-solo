@@ -83,6 +83,43 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) retur
 let net = 'on';
 async function refresh() { const r = await Promise.allSettled(Object.keys(keys).filter(k => ID.test(k)).map(look)); net = r.some(x => x.status === 'rejected') ? 'off' : 'on'; fresh(); }
 
+/* ---------- notifications ---------- */
+const app1 = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+const canBell = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const online = () => Object.keys(keys).filter(k => ID.test(k) && seatOf(games[k]) >= 0);
+const bellOn = id => !!(games[id] && !isLocal(id) && ls.get('bell') && ls.get('belled', {})[id] === ls.get('bell'));
+let bellKey = null;
+if (canBell) { navigator.serviceWorker.register('/sw.js').catch(() => {}); navigator.serviceWorker.addEventListener('message', e => { const id = e.data?.open; if (id && keys[id]) { form = null; go('game', id); } }); }
+const subOf = s => { const j = s.toJSON(); return { endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth }; };
+async function subscribe() {
+  const reg = await navigator.serviceWorker.ready; let s = await reg.pushManager.getSubscription(); if (s) return s;
+  bellKey ||= (await (await fetch('/api/key')).json()).key;
+  const raw = Uint8Array.from(atob(bellKey.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+  return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: raw });
+}
+/* Tell every band we're in where to find this phone */
+async function enrol(test) {
+  if (!canBell || Notification.permission !== 'granted') return; const s = await subscribe(), sub = subOf(s), done = ls.get('belled', {}); ls.set('bell', sub.endpoint);
+  await Promise.allSettled(Object.keys(keys).filter(k => ID.test(k) && !games[k]).map(look));
+  let first = test; for (const id of online()) { if (done[id] === sub.endpoint && !first) continue; try { take(id, await api(id, 'bell', { sub, test: first })); done[id] = sub.endpoint; ls.set('belled', done); } catch (e) { if (e.status === 502) { done[id] = sub.endpoint; ls.set('belled', done); } if (first) throw e; } first = false; }
+}
+const quietly = () => { if (ls.get('bell')) enrol().then(fresh, () => {}); };
+/* A page added to an iPhone's Home Screen starts with an empty memory, but it does inherit cookies. So the keys travel in one. */
+const pack = () => { document.cookie = 'gsk=' + online().slice(-20).map(k => k + '.' + keys[k]).join('_') + ';path=/;max-age=86400;secure;samesite=strict'; };
+function unpack(x) { let n = 0; for (const [, id, key] of x.matchAll(/([a-z]{8})\.([0-9a-f]{32})/g)) if (!keys[id]) { keys[id] = key; n++; } if (n) ls.set('keys', keys); return n; }
+if (app1) { const c = document.cookie.match(/(?:^|; )gsk=([^;]+)/); if (c) { unpack(c[1]); document.cookie = 'gsk=;path=/;max-age=0;secure;samesite=strict'; } }
+const bellCard = id => isLocal(id) || bellOn(id) ? '' : `<button class="bell" data-a="bells">${ic('bell')}<span><b>Get a shout when it\u2019s your turn</b><span>Turn on notifications</span></span></button>`;
+function vBells() {
+  const on = ls.get('bell') && canBell && Notification.permission === 'granted', no = canBell && Notification.permission === 'denied';
+  const list = `<ul class="what"><li>A night\u2019s happened and it\u2019s your turn</li><li>Everyone\u2019s waiting for you</li><li>Time\u2019s nearly up</li><li>Somebody pokes you, or has a quiet word</li></ul>`;
+  return `<div class="pad st" style="padding-top:12px"><button class="lnk" data-a="unbells">Back</button><h1 style="font-size:44px">Notifications</h1>` + (on ? `<p><b>They\u2019re on for this phone.</b> You\u2019ll hear when:</p>${list}<button class="btn b" data-a="belltest" ${busy ? 'disabled' : ''}>${busy ? 'Shouting\u2026' : 'Send me a test'}</button><button class="lnk" data-a="belloff">Turn them off</button>`
+    : no ? `<p><b>They\u2019re blocked on this phone.</b> ${isIOS ? 'Open Settings, then Notifications, find Going Solo and allow them.' : 'Allow notifications for this site in your browser\u2019s settings.'} Then come back here.</p>`
+    : canBell ? `<p>We\u2019ll give you a shout when:</p>${list}<button class="btn" data-a="bellon" ${busy ? 'disabled' : ''}>${ic('bell')}${busy ? 'Asking your phone\u2026' : 'Turn on notifications'}</button>`
+    : isIOS && !app1 ? `<p>iPhones only allow notifications from apps on your Home Screen, so put the game there first. It takes ten seconds.</p><ol class="what"><li>Open this page in <b>Safari</b>, if you\u2019re not there already.</li><li>Tap the <b>Share</b> button. You might need to tap the three dots first.</li><li>Choose <b>Add to Home Screen</b>, then <b>Add</b>.</li><li>Open <b>Going Solo</b> from your Home Screen and tap <b>Turn on notifications</b>.</li></ol><p class="dim">Your bands should come with you. If they don\u2019t, copy your private link below and paste it on the app\u2019s front page.</p>${gid && !isLocal(gid) && seatOf(games[gid]) >= 0 ? '<button class="btn b" data-a="copykey">Copy your private link</button>' : ''}<p class="dim">From then on, always play from the Home Screen.</p>`
+    : '<p>This browser can\u2019t do notifications. Try Safari on an iPhone, or Chrome on Android.</p>') + '</div>';
+}
+
 /* ---------- small parts ---------- */
 const pic = (id, key) => '/api/band/' + id + '/photo/' + key;
 const face = (id, i) => { const p = game(id)?.seats?.[i]?.p; return !p ? 'img/p' + i + '.jpg' : /^[0-9a-f]{24}$/.test(p) ? pic(id, p) : isLocal(id) && /^data:image\/jpeg;base64,/.test(p) ? p : 'img/p' + i + '.jpg'; };
@@ -139,6 +176,8 @@ function vHome() {
     <button class="btn p" data-a="${loc ? 'open' : 'practice'}" data-v="${LOCAL}">${loc ? 'Back to your tour with the bots' : 'Play the bots now'}</button>
     ${net === 'off' ? '<p class="dim sm">We couldn\u2019t reach all of your bands. Check your signal and pull to refresh.</p>' : '<p class="dim sm">No account, no app. Send your mates a link and you\u2019re a band.</p>'}
   </div>
+  ${(mine.length || app1) && !ls.get('bell') ? `<div class="pad" style="padding-top:18px">${bellCard('')}</div>` : ''}
+  ${app1 && !mine.length ? `<section class="pad st gap"><h2>Already in a band?</h2><p class="dim">Paste the link here. A private link gets your own place back. An invitation gets you a new one.</p><div class="row"><input type="text" class="g" id="f-paste" autocomplete="off" aria-label="Link" placeholder="Paste a link"><button class="btn" style="width:auto" data-a="paste">Go</button></div></section>` : ''}
   ${mine.length ? `<section class="pad st gap"><h2>Your tours</h2><div>${mine.map(ticket).join('')}</div></section>` : ''}
   <section class="pad st gap"><h2>How it works</h2>
     <p><b>One visit a day.</b> Vote for who holds the purse, decide how you\u2019d split it, and choose how hard you play. Your answers are sealed until everyone is in. Then the night happens and the front page comes out.</p>
@@ -181,13 +220,16 @@ function vLobby(id) {
   <div class="pad st"><div>${ROLES.map((r, i) => { const s = g.seats?.[i]; return `<div class="seat">${fimg(id, i)}<span>${s ? chip(id, i) : '<b>Nobody yet</b>'}<br><span class="dim sm">${r.role}${i === me ? ', you' : ''}</span></span><span class="r ${s && s.rdy ? '' : 'dim'}">${s ? (s.rdy ? 'Ready' : 'Not ready') : g.fill ? 'Bot' : 'Empty'}</span></div>`; }).join('')}</div>
   <p class="dim">${note}</p>
   ${host && n < 4 ? `<button class="btn b" data-a="fill">${g.fill ? 'Wait for more mates after all' : 'That\u2019s everyone, fill in with bots'}</button>` : ''}
-  ${me < 0 ? `<button class="btn" data-a="join" data-v="${esc(id)}">Join this band</button>` : `<button class="btn b" data-a="pass">${ic('ticket')}Your backstage pass</button>${n < 4 ? `
+  ${me < 0 ? `<button class="btn" data-a="join" data-v="${esc(id)}">Join this band</button>` : `<button class="btn b" data-a="pass">${ic('ticket')}Your backstage pass</button>${mine ? pokeBtn(id) : ''}${bellCard(id)}${n < 4 ? `
   <h2 style="margin-top:26px">Get your mates in</h2><p>Send them the link. They tap it, type a name and they\u2019re in. Anyone with the link can take a space, so keep it in the group chat.</p><button class="btn b" data-a="copyinvite">${ic('users')}Send the invitation</button>` : ''}`}
   ${host ? `<button class="lnk" data-a="start">Start now without waiting</button><br><button class="lnk" data-a="scrap">${armed === 'scrap' ? 'Tap again to break up the band' : 'Break up the band'}</button>` : ''}</div>
   ${me >= 0 ? `<div class="dock"><button class="btn${mine ? ' b' : ''}" style="width:100%" data-a="ready" ${busy ? 'disabled' : ''}>${busy ? 'Saving\u2026' : mine ? 'You\u2019re ready. Tap if you\u2019re not' : 'I\u2019m ready'}</button></div>` : ''}`;
 }
 
 const people = (id, a) => a.map(i => nameOf(id, i)).join(a.length > 2 ? ', ' : ' and ');
+const slow = id => { const g = games[id], s = tour(id), me = seatOf(g); return (s ? s.wait : [0, 1, 2, 3].filter(i => g.seats[i] && !g.seats[i].rdy)).filter(i => i !== me); };
+const pokeable = id => slow(id).filter(i => games[id].seats[i]?.bell);
+const pokeBtn = id => pokeable(id).length ? `<button class="btn b" data-a="poke">${ic('bell')}Poke ${esc(people(id, pokeable(id)))}</button>` : '';
 function readyLine(id, s, me) {
   const hum = s.p.filter(p => !p.bot).map(p => p.i); if (hum.length < 2) return '';
   const yet = s.wait, mine = yet.includes(me), n = hum.length - yet.length;
@@ -274,7 +316,7 @@ function vGig(id, s, me) {
   else {
     b = `<div class="pad st gap"><h2>You\u2019re ready</h2>${readyLine(id, s, me)}<div>${s.p.map(q => `<div class="seat">${fimg(id, q.i)}<span>${chip(id, q.i)}<br><span class="dim sm">${q.r.role}</span></span><span class="r ${s.wait.includes(q.i) ? '' : 'dim'}">${q.bot ? 'Bot' : s.wait.includes(q.i) ? 'Not ready' : 'Ready'}</span></div>`).join('')}</div>
     <p class="dim">${clockTxt(id)}. When time runs out, a stand-in plays for anyone who\u2019s missing.</p>
-    <button class="btn b" data-a="nudge">Hurry them up</button></div>`;
+    ${isLocal(id) ? '' : pokeBtn(id)}<button class="btn b" data-a="nudge">Hurry them up in the group chat</button>${bellCard(id)}</div>`;
   }
   return head(id, s, s.t, !mineTurn ? '' : clockTxt(id)) + tabs(id) + top + b;
 }
@@ -397,8 +439,9 @@ ${v2 ? `<h2>Pacts</h2><p>Cutting a mate in once is business. If the same two of 
 ${v > 3 ? '<h2>Daft nights</h2><p>Every other night, something ridiculous happens. Some of it changes the rules for that night only. The blue box at the top of your turn always says how.</p>' : ''}<h2>The four of you</h2>${ROLES.map((_, i) => GS.roleOf(i, v)).map((r, i) => `<div class="band row"><img class="face k${i}" src="img/p${i}.jpg" alt=""><span class="sm"><b style="font-size:17px">${r.role}</b><br>${r.perk}<br><b>${r.trick}:</b> ${r.trickD}</span></div>`).join('')}</div>`;
 
 /* ---------- drawing ---------- */
-let lastKey = '', issue = 0, rules = false, lastHTML = '';
+let bells = false, lastKey = '', issue = 0, rules = false, lastHTML = '';
 function view() {
+  if (bells) return ['bells', vBells()];
   if (page === 'form' && form && (!form.join || game(form.join))) return ['form' + (form.join || ''), vForm()];
   const g = (page === 'game' || page === 'pass') && game(gid);
   if (!g && page === 'game' && ID.test(gid || '')) return ['load', lost[gid] ? '<div class="pad st" style="padding-top:30vh"><h1>That band has split up</h1><p>Or the link\u2019s wrong. Musical differences, either way.</p><button class="btn" data-a="home">Back to the start</button></div>' : '<div class="pad" style="padding-top:40vh"><p>Finding the van\u2026</p></div>'];
@@ -438,6 +481,7 @@ function fresh() {
   draw();
 }
 const go = (p, id) => {
+  bells = false;
   page = p; gid = id ?? gid; step = 0; issue = 0; rules = false; armed = ''; tab = 'gig';
   try { history.replaceState(null, '', p !== 'home' && !isLocal(gid) ? '#' + gid : location.pathname); } catch {}
   if (p === 'home') { hang(); refresh(); } else if (!isLocal(gid)) { if (!games[gid]) look(gid).then(draw, e => toast(e.say)); live(gid); }
@@ -467,7 +511,7 @@ const A = {
     safely(async () => {
       if (f.join) { const v = await api(f.join, 'join', { name }); keepKey(f.join); gid = f.join; take(gid, v); }
       else { const v = await api('', '', { name, band: f.band, clock: f.clock }); keys[v.id] = keys.new; delete keys.new; ls.set('keys', keys); gid = v.id; take(gid, v); }
-      live(gid); ls.set('chat:' + gid, Date.now());
+      live(gid); quietly(); ls.set('chat:' + gid, Date.now());
       form = null; page = 'pass'; dealt = true;
       try { history.replaceState(null, '', '#' + gid); } catch {}
     });
@@ -491,6 +535,15 @@ const A = {
     if (isLocal(id)) { put(id, 'moves/t' + t + '-s' + me, { at: Date.now(), m }); step = 0; return draw(); }
     safely(async () => { await send('move', { t, m }); step = 0; });
   },
+  bells() { bells = true; pack(); draw(); scrollTo(0, 0); }, unbells() { bells = false; draw(); },
+  bellon() {
+    const ask = Notification.requestPermission(); // must be asked for right on the tap
+    safely(async () => { const r = await ask; if (r !== 'granted') throw { say: 'No notifications, then. You can change your mind here.' }; await enrol(true); if (!online().length) toast('They\u2019re on. Now go and join a band.'); else toast('You\u2019re on the list.'); });
+  },
+  belltest() { safely(async () => { if (!online().length) throw { say: 'Join a band first, then we\u2019ll have something to shout about.' }; await enrol(true); toast('Sent. Give it a few seconds.'); }); },
+  belloff() { safely(async () => { const s = await (await navigator.serviceWorker.ready).pushManager.getSubscription(); if (s) { const sub = subOf(s); await Promise.allSettled(online().map(id => api(id, 'bell', { sub, off: 1 }))); await s.unsubscribe(); } ls.set('bell', null); ls.set('belled', {}); }); },
+  poke() { const n = people(gid, pokeable(gid)); safely(async () => { await send('poke'); toast(n + ' will have felt that.'); }); },
+  paste() { const x = $('#f-paste').value, m = x.match(/#([a-z]{8})(\.[0-9a-f]{32})?/); if (!m) return toast('That doesn\u2019t look like one of our links.'); unpack(x); go('game', m[1]); quietly(); },
   nudge() { const s = tour(gid); share(`${s.wait.map(i => nameOf(gid, i)).join(' and ')}, the van\u2019s running. ${STOPS[s.t - 1].v} is waiting on you.${linkTo(gid)}`, 'Copied. Paste it in the group chat.'); },
   copykey() { copy(LINK + '#' + gid + '.' + keyFor(gid), 'Copied. Don\u2019t send it to anyone. Whoever has it is you.'); },
   copyinvite() { const g = game(gid); share(`Join my band. ${g.band} are playing six nights, from Camden to Download \u201904. One turn a day, and one of us is going to ruin it for everyone else. It\u2019s called Going Solo.${linkTo(gid)}`, 'Copied. Paste it in the group chat.'); },
@@ -536,5 +589,6 @@ function arrive() {
 }
 addEventListener('hashchange', arrive);
 if (!arrive()) go('home');
+quietly();
 setInterval(() => { if (page === 'game' && tab === 'gig' && !document.hidden) fresh(); }, 60000);
 }
