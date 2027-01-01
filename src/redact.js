@@ -7,6 +7,7 @@ export function redact(s, me) {
   return {
     v: s.v, t: s.t, hype: s.hype, over: false, collapsed: 0, wait: s.wait, seed: 'sealed',
     ev: s.ev.slice(0, s.t),
+    ...(s.old && { old: s.old }), /* last tour's over, so none of it's a secret */
     dirtTotals: s.p.map(p => GS.dirtOn(s, p.i)),
     p: s.p.map(p => {
       const mine = p.i === me;

@@ -37,5 +37,16 @@ for (;;) {
 assert.equal(v.s.hist.length, 6); assert(v.s.hist.some(H => 'skim' in H), 'secrets come out at the end'); assert(v.s.p.every(p => p.mis), 'missions come out at the end'); assert.equal(v.ends.length, 6);
 assert.equal(heard.length, 0); assert(mine.length > 10); spy.close(); ws.close();
 assert.equal((await fetch(B + '/api/band/' + id + '/say', { method: 'POST', headers: { origin: 'https://evil.example', authorization: 'Bearer ' + K[0] }, body: '{}' })).status, 403);
+/* the same people again: two ask at once and get one band, and it remembers them */
+const old = v, [r1, r2] = await Promise.all([call(K[0], '/' + id + '/again'), call(K[1], '/' + id + '/again')]); assert.match(r1.next, /^[a-z]{8}$/); assert.equal(r1.next, r2.next); const nx = '/' + r1.next;
+assert.equal((await call(key(), '/' + id + '/again')).s, 403); assert(!('next' in await call(key(), '/' + id, null, 'GET')));
+const first = await call(K[0], nx, null, 'GET'); if (first.me < 0) await call(K[0], nx + '/join', { name: 'Ann' });
+await Promise.all([1, 2].map(i => call(K[i], nx + '/join', { name: N[i] }))); let w = await call(K[0], nx, null, 'GET'); assert.equal(w.start, 0); assert.deepEqual(w.old.away, ['Dan']); assert.equal(w.old.tours, 1);
+assert(!('old' in await call(key(), nx, null, 'GET'))); await call(K[3], nx + '/join', { name: 'Dan' });
+await Promise.all(K.map(k => call(k, nx + '/ready', { on: 1 })));
+const all = await Promise.all(K.map(k => call(k, nx, null, 'GET'))), prev = await Promise.all(K.map(k => call(k, '/' + id, null, 'GET'))); w = all[0]; assert(w.start); assert.equal(w.v, 6);
+const champ = prev.findIndex(x => x.me === GS.table(old.s)[0].i); assert.equal(w.s.old.champ, all[champ].me, 'the right person has the trophy'); assert(w.s.old.match.length);
+assert(!/[0-9a-f]{64}/.test(JSON.stringify(all)), 'no keys'); assert.equal(prev[0].s.hist.length, 6, 'the last tour is still there to read');
+assert.equal((await call(K[0], nx + '/again')).s, 409);
 const host = (await Promise.all(K.map(k => call(k, '/' + id, null, 'GET')))).findIndex(x => x.host); assert.equal((await call(K[host], '/' + id + '/scrap')).gone, 1); assert.equal((await call(K[0], '/' + id, null, 'GET')).s, 404);
 console.log('server ok');
