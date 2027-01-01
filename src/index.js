@@ -1,10 +1,9 @@
-import { Band } from './band.js';
+import { Band, makeId } from './band.js';
 import { Keys } from './push.js';
 export { Band, Keys };
 
 const ID = /^[a-z]{8}$/;
 const json = (o, status = 200) => Response.json(o, { status, headers: { 'cache-control': 'no-store' } });
-const makeId = () => [...crypto.getRandomValues(new Uint8Array(8))].map(b => 'abcdefghjkmnpqrstuvwxyz'[b % 23]).join('');
 
 export default {
   async fetch(req, env) {

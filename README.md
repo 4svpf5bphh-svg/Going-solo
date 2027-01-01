@@ -10,7 +10,7 @@ An asynchronous multiplayer game about a rock band falling apart on the way to D
 - `src/band.js` is the server: one Cloudflare Durable Object per band. It keeps everyone's sealed turns, runs each night, and lets a stand-in play when time runs out.
 - `src/redact.js` decides what each player is allowed to know. Nobody else's secrets leave the server until the tour is over.
 - `src/push.js` and `public/sw.js` send and show notifications. The signing key is made on Cloudflare the first time it's needed and stays there, so there's nothing to set up and nothing secret in this repo.
-- `docs/rules-v3.md` is the full rules. Version 4 adds the daft nights, listed as `DAFT` in `engine.js`. Version 5 adds secret missions: see `docs/secret-missions.md`.
+- `docs/rules-v3.md` is the full rules. Version 4 adds the daft nights, listed as `DAFT` in `engine.js`. Version 5 adds secret missions: see `docs/secret-missions.md`. Version 6 adds grudges between tours: see `docs/grudges.md`.
 
 Each band remembers which version of the rules it started with. Never change how an old version plays: add a new one.
 

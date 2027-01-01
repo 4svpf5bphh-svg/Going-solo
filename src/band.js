@@ -4,13 +4,14 @@ import { redact } from './redact.js';
 import { push, goodSub } from './push.js';
 
 /* One Durable Object per band. It holds the sealed envelopes, runs the nights and keeps the clock. */
-const RULES = 5, HOUR = 36e5, KEEP = 60 * 24 * HOUR, MAX_PHOTO = 220_000, MAX_JSON = 4096;
+const RULES = 6, HOUR = 36e5, KEEP = 60 * 24 * HOUR, MAX_PHOTO = 220_000, MAX_JSON = 4096;
 const TOK = ['\uE000', '\uE001', '\uE002', '\uE003'];
 const json = (o, status = 200) => Response.json(o, { status, headers: { 'cache-control': 'no-store' } });
 const say = (x, status = 409) => { throw { say: x, status }; };
 const clean = (x, n) => String(x ?? '').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u2028-\u202e\u2066-\u2069\ue000-\uf8ff]/g, '').trim().slice(0, n);
 const hash = async x => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(x)))].map(b => b.toString(16).padStart(2, '0')).join('');
 const random = n => [...crypto.getRandomValues(new Uint8Array(n))].map(b => b.toString(16).padStart(2, '0')).join('');
+export const makeId = () => [...crypto.getRandomValues(new Uint8Array(8))].map(b => 'abcdefghjkmnpqrstuvwxyz'[b % 23]).join('');
 const deal = a => a[crypto.getRandomValues(new Uint32Array(1))[0] % a.length];
 
 export class Band extends DurableObject {
@@ -36,11 +37,18 @@ export class Band extends DurableObject {
     const m = {}; for (const r of this.sql.exec('SELECT t, seat, data FROM moves')) m[r.t + '-' + r.seat] = r.data === 'bot' ? 'bot' : JSON.parse(r.data);
     return GS.replay({ ...g, names: TOK }, (t, i) => m[t + '-' + i] || null);
   }
+  /* What the band remembers, by seat. past holds players' keys, so only this version of it may be sent out */
+  old(g) {
+    if (!g.past) return null; const k = GS.keysOf(g).map((x, i) => g.seats[i] || g.fill || g.start ? x : '');
+    return { ...GS.reunion(g.past, k), away: g.past.who.filter(w => !w.bot && !k.includes(w.k)).map(w => w.n) };
+  }
   view(g, s, me) {
     const seats = {}, face = {}, shots = [], bell = new Set(this.sql.exec('SELECT DISTINCT seat FROM subs').toArray().map(r => r.seat));
     for (const p of this.sql.exec('SELECT key, seat, slot FROM photos')) p.slot === 'face' ? face[p.seat] = p.key : shots.push({ i: p.seat, n: +p.slot, key: p.key });
     for (let i = 0; i < 4; i++) if (g.seats[i]) seats[i] = { n: g.seats[i].n, rdy: g.seats[i].rdy ? 1 : 0, p: face[i] || '', bell: bell.has(i) ? 1 : 0 };
     const o = { id: g.id, band: g.band, clock: g.clock, fill: g.fill, v: g.v, start: g.start, me, host: me >= 0 && g.host === me, seats };
+    if (g.past) o.called = GS.names(g);
+    if (me >= 0) { if (g.past) o.old = this.old(g); if (g.next) o.next = g.next; }
     if (me < 0 || !s) return o;
     return { ...o, s: redact(s, me), dl: g.dl, ends: g.ends, shots, chat: this.sql.exec('SELECT f, dest, x, t FROM chat WHERE dest = -1 OR dest = ? OR f = ? ORDER BY n', me, me).toArray().map(c => ({ f: c.f, to: c.dest, x: c.x, t: c.t })) };
   }
@@ -84,6 +92,16 @@ export class Band extends DurableObject {
     if (s && !s.over && g.dl && g.told !== s.t && now >= g.dl - Math.min(6, g.clock / 4) * HOUR) { g.told = s.t; this.save(g); const h = Math.max(1, Math.round((g.dl - now) / HOUR)); this.ring(g, s.wait, `${h} hour${h > 1 ? 's' : ''} left`, `${GS.STOPS[s.t - 1].v} is waiting on you. Miss it and a stand-in plays your part.`); }
     await this.ctx.storage.setAlarm(this.due(g, s) || g.last + KEEP);
   }
+  /* The same people, another tour. It's a new band underneath, so this tour stays here for anyone who hasn't read the end yet */
+  async reform(g, s, me) {
+    if (g.next && await this.env.BAND.getByName(g.next).room(g.seats[me].u)) return;
+    const id = makeId(), { u, n } = g.seats[me]; await this.env.BAND.getByName(id).reunite({ id, from: g.from, band: g.band, clock: g.clock, past: GS.legacy(s, g, g.past) }, { u, n });
+    const now = this.g; now.next = id; this.save(now);
+    this.ring(now, this.people(now).filter(i => i !== me), `${n} wants the band back together`, 'There\u2019s a trophy to fight over and nobody\u2019s forgiven anybody. Get back in the van.');
+  }
+  /* Is this band still going, and can this player get in, or are they in already? */
+  room(u) { return this.live && (!this.g.start || this.seatOf(this.g, u) >= 0); }
+  async reunite(x, who) { if (this.live) say('Try that again.'); const seat = deal([0, 1, 2, 3]); this.setup(); await this.tick({ ...x, v: RULES, seed: random(16), host: seat, seats: { [seat]: who }, fill: 0, start: 0, dl: 0, ends: [], last: 0 }, 0); }
   async wipe() { for (const ws of this.ctx.getWebSockets()) ws.close(4004, 'gone'); await this.ctx.storage.deleteAlarm(); await this.ctx.storage.deleteAll(); this.live = false; }
   async begin(g, me) { const all = [0, 1, 2, 3].filter(i => g.seats[i]); if (!g.start && all.every(i => g.seats[i].rdy) && (all.length === 4 || g.fill)) { g.start = Date.now(); } const s = await this.tick(g, 0); if (g.start) this.off(g, me); else { const yet = all.filter(i => !g.seats[i].rdy); if (yet.length === 1 && all.length > 1 && (all.length === 4 || g.fill)) this.ring(g, yet.filter(i => i !== me), 'Everyone\u2019s ready but you', `${g.band} are sat in the van with the engine running.`); } return s; }
   off(g, me) { this.ring(g, this.people(g).filter(i => i !== me), 'And we\u2019re off', `${g.band} are on tour. Night 1 is Camden, and it\u2019s your turn.`); }
@@ -127,6 +145,11 @@ export class Band extends DurableObject {
     }
     if (me < 0) say('You\u2019re not in this band.', 403);
     if (act === 'ready') { if (g.start) return; g.seats[me].rdy = b.on ? 1 : 0; return void await this.begin(g, me); }
+    if (act === 'again') {
+      const s = this.tour(g); if (!s?.over) say('Finish this tour first.');
+      /* If two people ask at once, they get the same band */
+      return void await (this.forming ||= this.reform(g, s, me).finally(() => { this.forming = null; }));
+    }
     if (act === 'move') {
       const s = this.tour(g); if (!s || s.over) say('This tour is over.'); if (b.t !== s.t || !s.wait.includes(me)) say('This night has already happened.');
       this.sql.exec('INSERT INTO moves (t, seat, data, at) VALUES (?, ?, ?, ?)', s.t, me, JSON.stringify(GS.tidy(s, me, b.m)), Date.now());

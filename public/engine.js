@@ -109,9 +109,14 @@ const GS = (() => {
   /* A bot never shares a name with a player, or anything close to one. */
   const SPARE = ['Danny', 'Robbie', 'Mo', 'Lenny', 'Spud', 'Vince', 'Dougie', 'Baz'];
   function names(g) {
+    if (g.called) return g.called; /* the server has already worked it out */
     const out = [], used = [0, 1, 2, 3].map(i => g.seats?.[i]?.n).filter(Boolean).map(n => n.toLowerCase().trim());
     const clash = n => { const x = n.toLowerCase(); return used.some(u => u.startsWith(x) || x.startsWith(u)); };
+    /* Bots from the last tour come back too, in their old job if it's going, or a new one if it isn't */
+    const back = {}, old = (g.past?.who || []).map((w, i) => ({ ...w, i })).filter(w => w.bot && !clash(w.n)), free = [0, 1, 2, 3].filter(i => !g.seats?.[i]), rest = old.filter(w => !free.includes(w.i));
+    old.forEach(w => { if (free.includes(w.i)) back[w.i] = w.n; }); free.filter(i => !back[i]).forEach(i => { if (rest.length) back[i] = rest.shift().n; }); used.push(...Object.values(back).map(n => n.toLowerCase()));
     for (let i = 0; i < 4; i++) {
+      if (back[i]) { out[i] = back[i]; continue; }
       if (g.seats?.[i]) { out[i] = g.seats[i].n; continue; }
       const n = [ROLES[i].name, ...SPARE.slice(i), ...SPARE].find(x => !clash(x)) || ROLES[i].role;
       used.push(n.toLowerCase()); out[i] = n;
@@ -120,7 +125,7 @@ const GS = (() => {
   }
   function init(g) {
     const called = g.names || names(g), v3 = g.v > 2, mis = g.v > 4 ? missions(g.seed) : null;
-    return {
+    const s0 = {
       seed: g.seed, v: g.v || 1, t: 1, hype: 50, over: false, collapsed: 0, ev: events(g.seed, g.v), hist: [],
       p: ROLES.map((_, i) => {
         const r = roleOf(i, g.v);
@@ -128,8 +133,67 @@ const GS = (() => {
         return { i, r, bot: !s, name: called[i], pic: s && s.p, cash: v3 ? 40 : r.cash, pts: 0, heat: r.heat, solo: 0, deal: 0, off: 0, after: 0, trick: true, dirt: [0, 0, 0, 0], pledge: null, liar: 0, kept: 0, sabs: 0, ...(mis && { mis: mis[i], bonus: 0 }) };
       })
     };
+    /* Version 6: a band that has toured before starts with its old business */
+    const old = g.v > 5 && reunion(g.past, keysOf(g)); if (old) { s0.old = old; s0.p.forEach(p => { p.bet = 0; }); }
+    return s0;
   }
   const active = s => s.p.filter(p => !p.solo);
+
+  /* Version 6: what a band remembers between tours. Everyone wronged last time gets a grudge match with whoever did it:
+     when the tour ends, the richer of the two takes STAKE (in £k) off the other. w is how much it hurt. a is who was wronged, b is who did it, c is where. */
+  const STAKE = 50;
+  const GRUDGE = {
+    sab: { w: 4, x: (a, b, c) => `${a} still hasn\u2019t forgiven ${b} for wrecking the gear in ${c}` },
+    cut: { w: 4, x: (a, b, c) => `${a} has found out who cut the backing track in ${c}. It was ${b}` },
+    tape: { w: 4, x: (a, b, c) => `${a} still can\u2019t look at a caterer, thanks to ${b} and that tape in ${c}` },
+    lie: { w: 3, x: (a, b, c) => `${a} has written out the promise ${b} broke in ${c}, and had it laminated` },
+    lot: { w: 3, x: (a, b, c) => `${a} would like a word with ${b} about where the money went in ${c}` },
+    skim: { w: 3, x: (a, b, c) => `${a} has now seen the real figures for ${c}, and so has ${b}\u2019s mum` },
+    tell: { w: 3, x: (a, b) => `${a} has read ${b}\u2019s book. Twice. With a highlighter` },
+    nick: { w: 2, x: (a, b, c) => `${a} remembers finding ${b} next to the amps in ${c}, holding pliers` },
+    law: { w: 2, x: (a, b, c) => `${a} wrote that song, whatever ${b}\u2019s lawyer said in ${c}` },
+    mate: { w: 2, x: (a, b, c) => `${a} was left out of the money in ${c}, and ${b} is going to hear about it` },
+    tip: { w: 2, x: (a, b, c) => `${a} knows it was ${b} who rang the papers in ${c}` },
+    solo: { w: 2, x: (a, b, c) => `${a} hasn\u2019t forgotten ${b} walking out in ${c} without loading the van` },
+    title: { w: 0, x: (a, b) => `${a} came second to ${b} last time, and has been fine about it, apart from the shouting` }
+  };
+  /* Once a tour's over: the one bandmate each player has most reason to be cross with, and the worst thing they did */
+  function beefs(s) {
+    const due = [0, 1, 2, 3].map(() => [0, 1, 2, 3].map(() => ({ n: 0, k: '', t: 0 })));
+    s.hist.forEach(H => {
+      const on = s.p.filter(p => !p.solo || p.solo >= H.t).map(p => p.i), mark = (i, j, k) => { if (i === j || !on.includes(i)) return; const d = due[i][j]; d.n += GRUDGE[k].w; if (!d.k || GRUDGE[k].w >= GRUDGE[d.k].w) { d.k = k; d.t = H.t; } };
+      on.forEach(j => {
+        const m = H.mv[j], all = k => on.forEach(i => mark(i, j, k));
+        if (m.st === 'sab') mark(m.tg, j, H.mv[m.tg].b === 'gear' ? 'nick' : 'sab');
+        if (m.pw && j === 1) all('law'); if (m.pw && j === 2) mark(m.pt, j, 'cut'); if (m.pw && j === 3) mark(m.pt, j, 'tape');
+        if (m.b === 'tip') mark(m.bt, j, 'tip'); if (m.b === 'tell') mark(m.bt, j, 'tell');
+        if (j === H.lead) { if (H.kind === 'lot') all('lot'); if (H.skim) all('skim'); if (H.kind === 'mate') on.forEach(i => { if (i !== H.mate) mark(i, j, 'mate'); }); }
+        if (H.news.some(n => n.k === 'liar' && n.who === j)) all('lie');
+        if (H.quit.includes(j)) on.forEach(i => { if (!H.quit.includes(i)) mark(i, j, 'solo'); });
+      });
+    });
+    const rich = table(s).map(x => x.i); /* if it's a draw, it's the richer one */
+    return due.map(d => { const j = [0, 1, 2, 3].sort((a, b) => d[b].n - d[a].n || rich.indexOf(a) - rich.indexOf(b))[0]; return d[j].n ? { to: j, k: d[j].k, t: d[j].t } : null; });
+  }
+  /* Who is who from one tour to the next. Roles are dealt again each time, so a seat number means nothing. Bots go by their names. */
+  const keysOf = g => { const n = names(g); return [0, 1, 2, 3].map(i => g.seats?.[i]?.u || 'bot:' + n[i]); };
+  /* What's left of a finished tour. was is what the band already remembered when it began. Holds players' keys, so it never leaves the server as it is. */
+  function legacy(s, g, was) {
+    const k = keysOf(g), n = names(g), champ = k[table(s)[0].i], won = { ...was?.won }; won[champ] = (won[champ] || 0) + 1;
+    return { tours: (was?.tours || 0) + 1, champ, next: k[table(s)[1].i], run: was?.champ === champ ? was.run + 1 : 1, won, who: k.map((x, i) => ({ k: x, n: n[i], bot: !g.seats?.[i] })), beef: beefs(s).map((b, i) => b && { f: k[i], to: k[b.to], k: b.k, t: b.t }).filter(Boolean) };
+  }
+  /* The same, for whoever has come back, by this tour's seats. Nothing in it is secret. */
+  function reunion(past, keys) {
+    if (!past) return null; const at = k => keys.indexOf(k), champ = at(past.champ), next = past.next ? at(past.next) : -1, match = [];
+    const add = (i, j, k, t) => { if (i < 0 || j < 0) return; const m = match.find(x => x.a === j && x.b === i); m ? m.why.push({ i, to: j, k, t }) : match.push({ a: i, b: j, why: [{ i, to: j, k, t }] }); };
+    past.beef.forEach(b => add(at(b.f), at(b.to), b.k, b.t));
+    /* There's always somebody after the title */
+    if (!match.some(m => m.a === champ || m.b === champ)) add(next, champ, 'title', 6);
+    return { tours: past.tours, champ, run: past.run, name: past.who.find(w => w.k === past.champ)?.n || '', won: keys.map(k => past.won[k] || 0), match };
+  }
+  /* Why two people have a grudge match, in words. n gives a seat's name. */
+  const why = (m, n) => m.why.map(w => GRUDGE[w.k].x(n(w.i), n(w.to), STOPS[w.t - 1].c) + '.').join(' ');
+  const rivals = (s, i) => (s.old?.match || []).filter(m => m.a === i || m.b === i).map(m => m.a === i ? m.b : m.a);
   /* Four different missions, one each. tg is the seat it's about, n is how far they've got. */
   function missions(seed) {
     const r = rng(seed + ':mis'), pool = MISSIONS.slice();
@@ -156,10 +220,10 @@ const GS = (() => {
   const ptValue = (hype, p) => hype * .18 * (p.r.id === 'shredder' ? 1.1 : 1);
   const dirtOn = (s, i) => s.dirtTotals ? s.dirtTotals[i] : s.p.reduce((n, q) => n + (q.i === i ? 0 : q.dirt[i]), 0);
   /* Final score: cash, plus album points at the band's Hype, minus what any dirt still held on you costs to hush up. */
-  const worth = (s, p) => Math.round(p.cash + (s.collapsed ? 0 : p.pts * ptValue(s.hype, p)) - DIRT * dirtOn(s, p.i)) + (p.bonus || 0);
+  const worth = (s, p) => Math.round(p.cash + (s.collapsed ? 0 : p.pts * ptValue(s.hype, p)) - DIRT * dirtOn(s, p.i)) + (p.bonus || 0) + (p.bet || 0);
 
-  /* What the others can work out: no hidden cash, no mission money */
-  const paper = (s, p) => worth(s, p) - p.off - (p.bonus || 0);
+  /* What the others can work out: no hidden cash, no mission money, no winnings from grudge matches */
+  const paper = (s, p) => worth(s, p) - p.off - (p.bonus || 0) - (p.bet || 0);
   const demoCost = s => s.v > 2 ? V3.demo : 40;
   const ex = s => s.v > 2 ? V3 : { chat: 40, slag: 60, jam: 0 };
   const duel = s => s.v > 1 && active(s).length === 2;
@@ -275,6 +339,13 @@ const GS = (() => {
     let dh = -stop.pres - (ev.id === 'storm' ? 5 : 0);
     const parts = { pressure: dh };
     const add = (k, d) => { parts[k] = (parts[k] || 0) + d; dh += d; };
+
+    if (t === 1 && s.old) {
+      const o = s.old;
+      if (o.champ >= 0) news('title', N(o.champ) + ' has brought the Golden Plunger on tour' + (o.run > 1 ? ', having won it ' + o.run + ' times in a row.' : ', and has mentioned it nine times.'), o.champ);
+      else news('title', 'The Golden Plunger is up for grabs. ' + o.name + ' won it last time and hasn\u2019t come back.');
+      o.match.forEach(m => news('grudge', 'Grudge match: ' + N(m.a) + ' and ' + N(m.b) + ', for ' + money(STAKE) + '. ' + why(m, N)));
+    }
 
     /* 1. The vote for the purse */
     const votes = [0, 0, 0, 0]; const two = duel(s0), voting = act.length > 1 && !two, grab = two ? act.filter(p => mv[p.i].s.k === 'lot') : [];
@@ -431,6 +502,8 @@ const GS = (() => {
     if (!rem.length) { s.over = true; s.empty = t; news('end', 'There is no band left. The tour is over.'); }
     if (t >= NIGHTS) s.over = true;
     if (s.over && s.v > 4) s.p.forEach(p => { const q = mission(s, p); if (q.done) p.bonus = q.pay; });
+    /* Grudge matches are settled last, all at once, on what everyone's worth before any of them pay out */
+    if (s.over && s.old) { const w = s.p.map(p => worth(s, p)); s.old.match.forEach(({ a, b }) => { if (w[a] === w[b]) return; const up = w[a] > w[b] ? a : b; s.p[up].bet += STAKE; s.p[a + b - up].bet -= STAKE; }); }
     H.after = s.p.map(p => ({ cash: p.cash, pts: p.pts, heat: p.heat }));
     H.board = s.p.map(p => ({ real: worth(s, p), paper: paper(s, p) }));
     H.head = headline(s, H, r); H.img = image(H, s); if (ev.img && H.img !== 'amp' && H.img !== 'car') H.img = ev.img;
@@ -475,6 +548,6 @@ const GS = (() => {
   /* The leaderboard one player sees: their own true worth, and everyone else's as far as the public record goes. */
   const board = (s, me, was) => (was || s.p.map(p => ({ real: worth(s, p), paper: paper(s, p) }))).map((x, i) => ({ i, w: i === me ? x.real : x.paper })).sort((a, b) => b.w - a.w || a.i - b.i);
   const table = s => s.p.map(p => ({ i: p.i, w: worth(s, p) })).sort((a, b) => b.w - a.w);
-  return { MISSIONS, mission, botTurn, DAFT, roleOf, V3, demoCost, ex, BOOK, paper, duel, cosy, canTell, board, names, DIRT, dirtOn, ROLES, STOPS, EVENTS, NIGHTS, T, init, active, estimate, sabCost, dealFor, canSolo, ptValue, worth, shares, botMove, tidy, resolve, replay, table, money, rng };
+  return { STAKE, GRUDGE, beefs, keysOf, legacy, reunion, why, rivals, MISSIONS, mission, botTurn, DAFT, roleOf, V3, demoCost, ex, BOOK, paper, duel, cosy, canTell, board, names, DIRT, dirtOn, ROLES, STOPS, EVENTS, NIGHTS, T, init, active, estimate, sabCost, dealFor, canSolo, ptValue, worth, shares, botMove, tidy, resolve, replay, table, money, rng };
 })();
 export default GS;
