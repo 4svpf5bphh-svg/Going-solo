@@ -47,4 +47,4 @@ assert.deepEqual([...kinds].sort(), Object.keys(GS.GRUDGE).sort(), 'every kind o
 console.log('engine ok');
 /* Every mission and daft night has its picture */
 import { existsSync } from 'node:fs';
-for (const n of [...GS.MISSIONS.map(m => 'm-' + m.id), ...GS.DAFT.map(d => d.img)]) assert(existsSync(new URL('../public/img/' + n + '.jpg', import.meta.url)), n + '.jpg is missing');
+for (const n of [...GS.MISSIONS.map(m => 'm-' + m.id), ...GS.DAFT.map(d => d.img), 'plunger']) assert(existsSync(new URL('../public/img/' + n + '.jpg', import.meta.url)), n + '.jpg is missing');
