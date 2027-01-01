@@ -76,6 +76,8 @@ function live(id) {
   w.onclose = e => { if (sock !== w) return; sock = null; if (e.code === 4004) { forget(id); lost[id] = 1; return fresh(); } if (!document.hidden) setTimeout(() => { if (!sock && gid === id && page !== 'home') live(id); }, wait = Math.min(wait * 2, 30000)); };
 }
 function hang() { const w = sock; sock = null; clearInterval(pinger); w?.close(); }
+/* Some networks block live lines. If ours isn't open, ask the server now and then instead */
+setInterval(() => { if (!document.hidden && !busy && gid && page !== 'home' && page !== 'form' && !isLocal(gid) && games[gid] && sock?.readyState !== 1) look(gid).then(fresh, () => {}); }, 15000);
 document.addEventListener('visibilitychange', () => { if (document.hidden) return; if (page === 'home') refresh(); else if (gid && !isLocal(gid)) { look(gid).then(fresh, () => {}); live(gid); } });
 let net = 'on';
 async function refresh() { const r = await Promise.allSettled(Object.keys(keys).filter(k => ID.test(k)).map(look)); net = r.some(x => x.status === 'rejected') ? 'off' : 'on'; fresh(); }
