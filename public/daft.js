@@ -22,6 +22,14 @@ const ADS = [
   'WANTED: anyone who remembers what the third verse was.',
   'FREE TO GOOD HOME: drummer. House-trained. Will only eat beige food.',
   'MAGICIAN available for weddings, gigs, elections.',
+  'LOST: left shoe, size 9, mid-stage-dive. Reward if it\u2019s the other one\u2019s match.',
+  'CARAVAN to swap for dignity. No timewasters.',
+  'WANTED: triangle player. Must have references.',
+  'FOR SALE: fog horn. Neighbours forcing sale.',
+  'BANJO free to anyone who\u2019ll take it far away.',
+  'VOCAL COACH. I can\u2019t promise anything. I\u2019ve heard you.',
+  'CUSTARD wanted, large quantities. Don\u2019t ask.',
+  'BADGER for hire. Previous stage experience.',
   'FOR SALE: 2,000 T-shirts with the band\u2019s name spelt wrong. \u00a31 each, or \u00a32 to make us stop talking about it.'
 ];
 const LETTERS = [
@@ -32,6 +40,12 @@ const LETTERS = [
   ['Could whoever borrowed my ladder for the lighting rig please bring it back? The cat is still up there.', 'Jean, Camden'],
   ['Is it me, or is the singer wearing my old curtains?', 'Pat, Wolverhampton'],
   ['You gave them one star. I\u2019ve been following them for years and that\u2019s generous.', 'Their own merch man'],
+  ['My husband went to your gig for a pint in 2002. If you see him, his tea\u2019s in the dog.', 'Linda, Mansfield'],
+  ['I asked the drummer for an autograph and he counted me in first.', 'Tariq, Derby'],
+  ['Please play something my budgie knows.', 'Doreen, Rhyl'],
+  ['I\u2019ve listened to the album backwards and it\u2019s a recipe for flapjacks. They were dry.', 'Neil, Goole'],
+  ['To whoever threw the bra on stage: that\u2019s my good one. It was on the line.', 'Mrs Patel, Oadby'],
+  ['I\u2019m a roadie. I\u2019m still at the last venue. Hello?', 'Big Dave, a car park'],
   ['I\u2019m the swan\u2019s solicitor. Kindly stop printing its picture.', 'Name supplied']
 ];
 const SCOPE = [
@@ -42,17 +56,22 @@ const SCOPE = [
   'Romance is in the air. Unfortunately you\u2019re in the van.',
   'Lucky number: 4. Count to it. Keep going. Nobody\u2019s asked for more than that.',
   'You\u2019ll come into money today, then a bandmate will explain why you haven\u2019t.',
+  'Mercury is in retrograde. So is your left foot.',
+  'A new romance begins with the words \u201cIs that your kit blocking my drive?\u201d',
+  'You\u2019ll be mistaken for the bassist. Stay calm. Breathe.',
+  'Good news about the sticks. Bad news about where they are.',
+  'Your ruling planet has asked for its money back.',
   'Avoid water, horses, and anyone who says \u201ctrust me\u201d.'
 ];
 const STARS = {
-  hot: ['Five stars. I cried. I also had something in my eye, but mostly I cried.', 'Four stars. I\u2019d have given five but the man next to me was sick in my hood.', 'Five stars. My ears have filed a complaint.', 'Four stars. I hugged a stranger. He\u2019s moved in.'],
-  ok: ['Three stars. I\u2019ve had better nights and I\u2019ve had worse soup.', 'Three stars. Everyone was definitely there.', 'Two and a half stars. The half is for the lighting, which was trying.', 'Three stars. Music happened.'],
-  bad: ['One star. The fire exit got the biggest cheer of the night.', 'One star. At one point the crowd started playing the quiet game, and won.', 'No stars. I\u2019d like my bus fare back.', 'One star. The soundcheck was the highlight, and I missed the soundcheck.']
+  hot: ['Five stars. I cried. I also had something in my eye, but mostly I cried.', 'Four stars. I\u2019d have given five but the man next to me was sick in my hood.', 'Five stars. My ears have filed a complaint.', 'Four stars. I hugged a stranger. He\u2019s moved in.', 'Five stars. I\u2019ve named my baby after the bass solo.', 'Four stars. I lost a shoe and gained a purpose.'],
+  ok: ['Three stars. I\u2019ve had better nights and I\u2019ve had worse soup.', 'Three stars. Everyone was definitely there.', 'Two and a half stars. The half is for the lighting, which was trying.', 'Three stars. Music happened.', 'Two stars, and a third for the chips outside.', 'Three stars. My nan liked it, but she likes everything.'],
+  bad: ['One star. The fire exit got the biggest cheer of the night.', 'One star. At one point the crowd started playing the quiet game, and won.', 'No stars. I\u2019d like my bus fare back.', 'One star. The soundcheck was the highlight, and I missed the soundcheck.', 'One star. A moth landed on the mic, and things improved.', 'No stars. I\u2019ve seen more energy in a garden centre.']
 };
 const SHOP = ['Our astrologer writes for drummers only. Everyone else can read a watch.', 'This paper is 45p. You get what you pay for.', 'No swans were harmed. Several roadies were.'];
 
 export function paper(seed, H) {
-  const n = H.t - 1, ads = shuffle(ADS, seed + ':ads').slice(n * 3, n * 3 + 3), kind = H.encore ? 'hot' : H.plays >= 2 ? 'ok' : 'bad', stars = shuffle(STARS[kind], seed + ':st' + H.t)[0];
+  const n = H.t - 1, ads = shuffle(ADS, seed + ':ads').slice(n * 3, n * 3 + 3), kind = H.encore ? 'hot' : H.plays >= 2 ? 'ok' : 'bad', stars = shuffle(STARS[kind], seed + ':st' + kind)[n % 6];
   return { ads, stars, letter: shuffle(LETTERS, seed + ':let')[n], scope: shuffle(SCOPE, seed + ':sc')[n], foot: SHOP[n % 3] };
 }
 
@@ -68,16 +87,25 @@ const DAFT_ASK = {
   tattoo: ['Look exactly like your tattoo. You are a potato.', 'The likeness is uncanny']
 };
 const LBL = { caught: 'Caught red-handed', bust: 'Skimming the takings', liar: 'Telling porkies' };
+const ASK = {
+  caught: ['You\u2019ve been nicked. Face the front, chin down, no smiling.', 'The officer has asked what the pliers are for. Think fast.'],
+  bust: ['You\u2019ve just been caught skimming. Look innocent.', 'They\u2019ve found the money. It was in your sock. Act surprised by your own sock.'],
+  liar: ['You\u2019ve been caught lying to your own band. Look hurt that anyone noticed.', 'You promised. They all heard you. Point at somebody else.', 'Your mum\u2019s read the paper. Show us the face you\u2019re going home with.'],
+  stunt: ['You\u2019re up a lighting rig and you\u2019ve just remembered about heights.', 'The fire brigade would like a word. Look magnificent anyway.'],
+  greed: ['You\u2019ve got the money. Look like somebody who hasn\u2019t got the money.', 'Somebody\u2019s asked you to pay for the chips. Show us your shock.', 'You\u2019re rich and nobody likes you. Show us both.'],
+  purse: ['You\u2019re holding the purse tonight. Look trustworthy. Try harder.', 'Do a passport photo, for a passport you\u2019re about to need.', 'You\u2019ve just been told it\u2019s your round.']
+};
+const askFor = (s, H, k) => ASK[k][s.hist.filter(h => h.t < H.t && h.news.some(n => n.k === k)).length % ASK[k].length];
 export function shoot(s, H) {
   const f = k => H.news.find(n => n.k === k && n.who >= 0);
   if (H.quit.length) return { i: H.quit[0], k: 'album', ask: 'You\u2019ve gone solo. We need an album cover. Gaze past us, as if at a lake.', cap: 'Solo' };
-  for (const k of ['caught', 'bust', 'liar']) if (f(k)) return { i: f(k).who, k: 'mug', cap: LBL[k], ask: { caught: 'You\u2019ve been nicked. Face the front, chin down, no smiling.', bust: 'You\u2019ve just been caught skimming. Look innocent.', liar: 'You\u2019ve been caught lying to your own band. Look hurt that anyone noticed.' }[k] };
-  if (f('stunt')) return { i: f('stunt').who, k: 'pic', ask: 'You\u2019re up a lighting rig and you\u2019ve just remembered about heights.', cap: 'Would not come down' };
-  if (f('greed')) return { i: f('greed').who, k: 'pic', ask: 'You\u2019ve got the money. Look like somebody who hasn\u2019t got the money.', cap: 'No comment' };
+  for (const k of ['caught', 'bust', 'liar']) if (f(k)) return { i: f(k).who, k: 'mug', cap: LBL[k], ask: askFor(s, H, k) };
+  if (f('stunt')) return { i: f('stunt').who, k: 'pic', ask: askFor(s, H, 'stunt'), cap: 'Regrets nothing' };
+  if (f('greed')) return { i: f('greed').who, k: 'pic', ask: askFor(s, H, 'greed'), cap: 'No comment' };
   const d = DAFT_ASK[H.ev.id], act = s.p.filter(p => !p.solo || p.solo > H.t); if (!act.length) return null;
   const who = H.ev.id === 'tattoo' ? f('daft')?.who : act[H.t % act.length].i;
   if (d && who >= 0) return { i: who, k: 'pic', ask: d[0], cap: d[1] };
-  return { i: H.lead >= 0 ? H.lead : act[0].i, k: 'pic', ask: 'You\u2019re holding the purse tonight. Look trustworthy. Try harder.', cap: 'Trustworthy' };
+  return { i: H.lead >= 0 ? H.lead : act[0].i, k: 'pic', ask: askFor(s, H, 'purse'), cap: 'Trustworthy' };
 }
 const ALBUMS = [n => 'It Was Always Me', n => 'Songs About My Own Face', n => 'Unplugged (From You Lot)', n => 'Sensitive, But Hard', n => n + ' Sings ' + n, n => 'Who Needs a Drummer?', n => 'Lake', n => 'I\u2019m Fine: The Album'];
 const TRACKS = ['You\u2019re All Just Jealous', 'My Lawyer\u2019s Eyes', 'Ballad of the Service Station', 'I Carried That Band (Reprise)', 'Saxophone, Regrettably', 'Mum Says It\u2019s Good', 'Eleven Minutes of Wind'];

@@ -45,6 +45,23 @@ const GS = (() => {
     { id: 'signing', img: 'signing', t: 'Nobody came to the album signing', d: 'Signing autographs earns 5 Hype tonight instead of 2. Please. Anyone.', n: 'One album was signed at today\u2019s signing. It was for the lady who wanted directions.' },
     { id: 'tattoo', img: 'tattoo', t: 'A fan has had the band tattooed on his back', d: 'Whoever gets the fewest votes is the one who looks like a potato, and loses 8 Heat.', n: '' }
   ];
+  /* How the paper words things. Only the words vary: the facts and the sums never do. a and b are names, m is money. */
+  const WORDS = {
+    tip: [a => `mimes`, a => `can’t play, and has been using a tape since 1999`, a => `cries at adverts for gravy`, a => `travels with a pillow called Graham`, a => `has never once helped carry an amp`, a => `thinks Wolverhampton is a type of cheese`, a => `signs their own autographs, then asks for them back`, a => `wears a wig, and it’s the good one`, a => `has a rider that’s just the word “ham”`, a => `claps when the plane lands`, a => `learned every song from a ringtone`, a => `is scared of tambourines`, a => `booed their own support act, then realised it was the soundcheck`, a => `once sacked a mirror`].map(f => a => `“A source close to the band” says ${a} ${f(a)}.`),
+    sab: [(a, m) => `Somebody wrecked ${a}’s gear. The bill is ${m}`, (a, m) => `${a}’s amp was found in a skip, still on. Replacing it cost ${m}`, (a, m) => `Somebody filled ${a}’s flight case with custard. Cleaning it out cost ${m}`, (a, m) => `Every string on ${a}’s rig was cut and replaced with spaghetti. The bill is ${m}`, (a, m) => `${a}’s pedals have been superglued to a passing van. That’s ${m} gone`, (a, m) => `Somebody sold ${a}’s gear to a man in a lay-by. Buying it back cost ${m}`, (a, m) => `${a} plugged in and the whole stage went dark. The repairs cost ${m}`, (a, m) => `A badger has been let loose in ${a}’s equipment. It did ${m} of damage`],
+    personal: ['and it looks personal', 'and whoever did it left a note with a smiley face', 'and somebody clearly enjoyed themselves', 'and it’s the kind of thing you only do to someone you know'],
+    cut: [(a, m) => `${a}’s backing track cut out mid-song. It cost ${m} and nobody can say why.`, (a, m) => `${a}’s backing track was swapped for whale song. It cost ${m} and nobody can say why.`],
+    lot: [a => `${a} got the purse and took 70% of it.`, a => `${a} took 70% of the money and called it “a processing fee”.`, a => `${a} left with 70% of the takings down one trouser leg.`, a => `${a} split the money 70/30, then asked what everyone was looking at.`],
+    mate: [(a, b) => `${a} and ${b} split most of the money between them`, (a, b) => `${a} looked after ${b}, and the others can look after themselves`, (a, b) => `${a} and ${b} shared out most of the money in a locked toilet`, (a, b) => `Most of the money went to ${a} and ${b}, who are suddenly very close`],
+    kept: [a => `${a} promised an even split and the statement says that’s what happened.`, a => `${a} promised an even split. According to the paperwork, everyone got one.`, a => `An even split was promised, and ${a} has a receipt that says so.`, a => `${a} promised to share the money evenly. The figures add up, or at least they’ve been typed neatly.`, a => `${a} kept a promise, going by the statement. Older readers may need to sit down.`, a => `${a} said it would be an even split, and on paper it was.`],
+    mated: [(a, b) => `${a} promised to look after ${b} and did.`, (a, b) => `${a} said ${b} would be looked after, and ${b} isn’t complaining.`],
+    lie: [(a, x) => `${a} promised ${x}. That was a lie, and everyone now has dirt.`, (a, x) => `${a} promised ${x}, with a hand on their heart. Nobody checked the other hand. Everyone now has dirt.`, (a, x) => `Remember when ${a} promised ${x}? So does everyone else, and they now have dirt.`, (a, x) => `${a} now says the promise of ${x} was “more of a mood”. Everyone has dirt.`],
+    stunt: [a => `${a} climbed the lighting rig, sang one verse from up there and refused to come down.`, a => `${a} rode a mobility scooter into the crowd and was last seen near the exit.`, a => `${a} set fire to a hat. It wasn’t ${a}’s hat.`],
+    caught: [(a, b, m) => `Caught in the act: ${a}, with pliers, next to ${b}’s amp. ${a} pays the ${m} bill.`, (a, b, m) => `${a} was found inside ${b}’s flight case, holding scissors. ${a} pays the ${m} bill.`, (a, b, m) => `Security stopped ${a} leaving with ${b}’s plugs. All of them. ${a} pays the ${m} bill.`],
+    chat: [a => `${a} did a chat show and mentioned the band once.`, a => `${a} did a chat show and cooked a risotto. Nobody asked about the music.`, a => `${a} went on breakfast telly and was beaten in the ratings by a weather map.`],
+    slag: [(a, m) => `${a} sold a story about the band for ${m}.`, (a, m) => `${a} got ${m} for a story called “My Tour Bus Hell”. It’s mostly about a yoghurt.`, (a, m) => `“They never let me choose the music in the van,” says ${a}, for ${m}.`],
+    jam: [a => `${a} turned up for the last song. The place went up.`, a => `${a} came back for the last song, hugged everybody and took the applause personally.`, a => `${a} walked on for the last song as if nothing had happened. The crowd loved it.`]
+  };
   const DIRT = 45, BOOK = 80;
   /* Rules version 2 (g.v = 2) adds: public-money tie-breaks and bots, two-person share or grab, cosy deals, tell-alls.
      Tours started before it replay exactly as they were played. */
@@ -209,6 +226,8 @@ const GS = (() => {
     const news = (k, x, who) => H.news.push({ k, x, who });
     const heat = (p, d) => { p.heat = clamp(p.heat + d, 0, 100); };
     const N = i => s.p[i].name;
+    /* Works through a shuffled list, so a line only comes round again once the rest are used up */
+    const said = s.said = { ...s0.said }, word = (k, ...a) => { const n = said[k] = (said[k] || 0) + 1, r = rng(s.seed + ':w:' + k), W = WORDS[k].map(x => [r(), x]).sort((x, y) => x[0] - y[0])[(n - 1) % WORDS[k].length][1]; return typeof W === 'function' ? W(...a) : W; };
     let dh = -stop.pres - (ev.id === 'storm' ? 5 : 0);
     const parts = { pressure: dh };
     const add = (k, d) => { parts[k] = (parts[k] || 0) + d; dh += d; };
@@ -229,10 +248,10 @@ const GS = (() => {
     /* 2. Tricks */
     act.forEach(p => {
       const m = mv[p.i]; if (!m.pw) return; p.trick = false;
-      if (p.r.id === 'frontman') { heat(p, 15); add('stunts', -6); news('stunt', p.name + ' climbed the lighting rig, sang one verse from up there and refused to come down.', p.i); }
+      if (p.r.id === 'frontman') { heat(p, 15); add('stunts', -6); news('stunt', word('stunt', p.name), p.i); }
       if (p.r.id === 'shredder') { let got = 0; act.forEach(q => { if (q !== p) { const x = Math.min(s.v > 2 ? V3.law : 2, q.pts); q.pts -= x; got += x; } }); p.pts += got; news('law', p.name + '\u2019s lawyer says ' + p.name + ' wrote everything. ' + got + ' album points have moved.', p.i); }
       if (p.r.id === 'engine' && s.v > 2 && mv[m.pt].b === 'gear') { const q = s.p[m.pt], c = sabCost(s0); p.cash -= c; heat(p, -8); q.dirt[p.i]++; news('caught', p.name + ' was caught with a hand on ' + q.name + '\u2019s laptop, mid-song. ' + p.name + ' pays the ' + money(c) + ' bill.', p.i); }
-      else if (p.r.id === 'engine') { const q = s.p[m.pt], c = sabCost(s0); q.cash -= c; heat(q, -6); news('sab', q.name + '\u2019s backing track cut out mid-song. It cost ' + money(c) + ' and nobody can say why.', q.i); }
+      else if (p.r.id === 'engine') { const q = s.p[m.pt], c = sabCost(s0); q.cash -= c; heat(q, -6); news('sab', word('cut', q.name, money(c)), q.i); }
       if (p.r.id === 'fixer') { const q = s.p[m.pt]; if (s.v > 2) { q.cash -= V3.tape; p.cash += V3.tape; heat(q, -V3.tapeHeat); news('tape', 'There\u2019s a tape of ' + q.name + ' shouting at a caterer. ' + q.name + ' paid ' + p.name + ' ' + money(V3.tape) + ' to stop it getting out. It got out.', q.i); } else { q.cash -= 100; heat(q, -15); news('tape', 'A tape of ' + q.name + ' shouting at a caterer has leaked. £100k in legal bills.', q.i); } }
     });
 
@@ -249,11 +268,11 @@ const GS = (() => {
       p.sabs++;
       if (mv[q.i].b === 'gear') {
         p.cash -= cost; heat(p, -8); q.dirt[p.i]++; add('sabotage', -3);
-        news('caught', 'Caught in the act: ' + p.name + ', with pliers, next to ' + q.name + '\u2019s amp. ' + p.name + ' pays the ' + money(cost) + ' bill.', p.i);
+        news('caught', word('caught', p.name, q.name, money(cost)), p.i);
       } else {
         if (had) p.dirt[q.i]--;
         q.cash -= cost; heat(q, -6); heat(p, 6); add('sabotage', -T.sab);
-        news('sab', 'Somebody wrecked ' + q.name + '\u2019s gear. The bill is ' + money(cost) + (had ? ', and it looks personal.' : '.'), q.i);
+        news('sab', word('sab', q.name, money(cost)) + (had ? ', ' + word('personal') + '.' : '.'), q.i);
         H.notes[q.i].push('Someone in this band did that to you. Follow a bandmate to find out who, or guard your gear.');
       }
     });
@@ -278,11 +297,11 @@ const GS = (() => {
     H.gate = decl; H.real = gate; H.skim = skim; H.kind = kind; H.mate = kind === 'mate' ? sp.m : null; H.pay = pay; H.pt = pt;
     const shorted = kind === 'lot' ? act.filter(p => p !== lead) : kind === 'mate' ? act.filter(p => p !== lead && p.i !== sp.m) : [];
     shorted.forEach(p => { p.dirt[lead.i] += s.v > 2 && kind === 'lot' ? (t === NIGHTS ? V3.lot6 : V3.lot) : 1; if (s.v > 2 && kind === 'mate' && V3.mate) p.dirt[sp.m]++; });
-    if (kind === 'lot') { add('greed', -6 - (ev.id === 'strike' ? 8 : 0)); news('greed', two ? lead.name + ' grabbed 70% of the takings while ' + act.find(p => p !== lead).name + ' offered to share.' : lead.name + ' got the purse and took 70% of it.', lead.i); }
+    if (kind === 'lot') { add('greed', -6 - (ev.id === 'strike' ? 8 : 0)); news('greed', two ? lead.name + ' grabbed 70% of the takings while ' + act.find(p => p !== lead).name + ' offered to share.' : word('lot', lead.name), lead.i); }
     if (grab.length === 2) { add('greed', -4); news('greed', act.map(p => p.name).join(' and ') + ' both tried to grab the takings. The promoter kept half.', lead.i); }
     if (two && !grab.length) news('kept', act.map(p => p.name).join(' and ') + ' shared the takings like adults.', lead.i);
     const again = kind === 'mate' ? cosy(s0, lead.i, sp.m) : 0;
-    if (kind === 'mate') news('greed', lead.name + ' and ' + N(sp.m) + ' split most of the money between them' + (again ? ', again. Everyone now has dirt on both.' : '.'), lead.i);
+    if (kind === 'mate') news('greed', word('mate', lead.name, N(sp.m)) + (again ? ', again. Everyone now has dirt on both.' : '.'), lead.i);
     if (again) { add('cosy', -4 * again); if (s.v < 3 || !V3.mate) shorted.forEach(p => { p.dirt[sp.m]++; }); }
 
     /* 5. Checking the books */
@@ -307,10 +326,10 @@ const GS = (() => {
     else if (pl && pl.k !== 'none' && !lone) {
       const kept = pl.k === 'even' ? (kind === 'even' || (kind === 'skim' && !busted)) : kind === 'mate' && sp.m === pl.m;
       const could = pl.k !== 'mate' || (act.length > 2 && act.some(p => p.i === pl.m));
-      if (kept) { lead.kept++; add('good faith', 3); heat(lead, 3); news('kept', lead.name + ' promised ' + (pl.k === 'even' ? 'an even split' : 'to look after ' + N(pl.m)) + ' and ' + (pl.k === 'even' ? 'the statement says that\u2019s what happened.' : 'did.'), lead.i); }
+      if (kept) { lead.kept++; add('good faith', 3); heat(lead, 3); news('kept', pl.k === 'even' ? word('kept', lead.name) : word('mated', lead.name, N(pl.m)), lead.i); }
       else if (could) { lead.liar++; heat(lead, -8); act.forEach(p => { if (p !== lead && !(busted)) p.dirt[lead.i]++; });
         if (s.v > 1 && kind === 'mate' && !again && (s.v < 3 || !V3.mate)) shorted.forEach(p => { p.dirt[sp.m]++; }); /* the mate was in on it */
-        news('liar', lead.name + ' promised ' + (pl.k === 'even' ? 'an even split' : 'to look after ' + N(pl.m)) + '. That was a lie, and everyone now has dirt.', lead.i); }
+        news('liar', pl.k === 'even' ? word('lie', lead.name, 'an even split') : lead.name + ' promised to look after ' + N(pl.m) + '. That was a lie, and everyone now has dirt.', lead.i); }
     }
 
     /* 7. Backstage */
@@ -326,7 +345,7 @@ const GS = (() => {
         else if (T) { const z = s.p[T.mv[q.i].bt]; x = ' was the \u201Csource close to the band\u201D who sold out ' + z.name + ' on night ' + T.t + '.'; z.dirt[q.i]++; }
         news('book', p.name + '\u2019s tell-all is out, and it earned ' + money(BOOK) + '. The big revelation: ' + q.name + x, p.i);
       }
-      if (m.b === 'tip') { heat(s.p[m.bt], -8); news('tip', '\u201cA source close to the band\u201d says ' + N(m.bt) + ' mimes.', m.bt); }
+      if (m.b === 'tip') { heat(s.p[m.bt], -8); news('tip', word('tip', N(m.bt)), m.bt); }
       if (m.b === 'gear') { const hit = act.some(q => (mv[q.i].st === 'sab' && mv[q.i].tg === p.i) || (s.v > 2 && mv[q.i].pw && q.r.id === 'engine' && mv[q.i].pt === p.i)); if (!hit) H.notes[p.i].push('You guarded your gear all night. Nobody came near it.'); }
       if (m.b === 'follow') { const q = mv[m.bt], ks = { even: 'split it evenly', mate: 'split it with ' + (q.s.k === 'mate' ? N(q.s.m) : ''), skim: 'skim it', lot: 'take the lot' }; H.notes[p.i].push('You followed ' + N(m.bt) + '. On stage: ' + ({ play: 'played hard', phone: 'phoned it in', sab: 'sabotaged ' + (q.tg === undefined ? '' : N(q.tg)), solo: 'quit' })[q.st] + '. Voted for ' + N(q.v) + '. With the purse, they planned to ' + ks[q.s.k] + '.' + (q.pw ? ' They also used their trick.' : '')); }
     });
@@ -334,9 +353,9 @@ const GS = (() => {
     /* 8. Ex-members */
     solos.forEach(p => {
       const k = mv[p.i].so;
-      if (k === 'chat') { p.cash += ex(s).chat; p.after += ex(s).chat; news('ex', p.name + ' did a chat show and mentioned the band once.', p.i); }
-      if (k === 'slag') { p.cash += ex(s).slag; p.after += ex(s).slag; add('ex-members', -6); news('ex', p.name + ' sold a story about the band for ' + money(ex(s).slag) + '.', p.i); }
-      if (k === 'jam') { if (s.v > 2) { p.cash += V3.jam; p.after += V3.jam; } else p.pts += 6; add('ex-members', s.v > 2 ? V3.jamHype : 7); news('ex', p.name + ' turned up for the last song. The place went up.', p.i); }
+      if (k === 'chat') { p.cash += ex(s).chat; p.after += ex(s).chat; news('ex', word('chat', p.name), p.i); }
+      if (k === 'slag') { p.cash += ex(s).slag; p.after += ex(s).slag; add('ex-members', -6); news('ex', word('slag', p.name, money(ex(s).slag)), p.i); }
+      if (k === 'jam') { if (s.v > 2) { p.cash += V3.jam; p.after += V3.jam; } else p.pts += 6; add('ex-members', s.v > 2 ? V3.jamHype : 7); news('ex', word('jam', p.name), p.i); }
     });
 
     /* 9. Going solo */
@@ -370,17 +389,17 @@ const GS = (() => {
     if (s.collapsed) return 'It\u2019s over: tour dies in ' + v.c;
     if (H.quit.length > 1) return H.quit.map(N).join(' and ') + ' quit on the same night';
     if (H.quit.length) return pick(r, [N(H.quit[0]) + ' walks out', N(H.quit[0]) + ' goes solo', 'So long, ' + N(H.quit[0])]);
-    if (H.busted) return N(H.lead) + ' caught with a hand in the till';
-    if (has('book')) return w('book') + ' tells all';
-    if (has('caught')) return w('caught') + ' caught sabotaging the band';
-    if (has('liar')) return pick(r, [N(H.lead) + ' lied to everyone', 'Never trust ' + N(H.lead)]);
-    if (has('tape')) return 'The ' + w('tape') + ' tape: we\u2019ve heard it';
-    if (H.kind === 'lot') return N(H.lead) + ' takes the lot';
-    if (has('sab')) return pick(r, ['Who did this to ' + w('sab') + '?', 'Sabotage in ' + v.c, 'There\u2019s a snake in this band']);
-    if (has('stunt')) return w('stunt') + ' won\u2019t come down';
-    if (H.encore) return pick(r, [v.c + ' didn\u2019t want them to leave', 'Best band in Britain, for one night', 'Encore in ' + v.c]);
-    if (H.plays <= 1) return pick(r, ['Was anyone trying?', v.c + ' wants its money back']);
-    return pick(r, ['An odd night in ' + v.c, 'Something\u2019s wrong with this band', 'Half a great gig']);
+    if (H.busted) return pick(r, [N(H.lead) + ' caught with a hand in the till', 'We did the sums on ' + N(H.lead)]);
+    if (has('book')) return pick(r, [w('book') + ' tells all', w('book') + ' has written a book', 'Chapter one: how ' + w('book') + ' suffered']);
+    if (has('caught')) return pick(r, [w('caught') + ' caught sabotaging the band', 'It was ' + w('caught') + ' all along']);
+    if (has('liar')) return pick(r, [N(H.lead) + ' lied to everyone', 'Never trust ' + N(H.lead), N(H.lead) + '\u2019s nose just got longer', 'Promises, promises, ' + N(H.lead)]);
+    if (has('tape')) return pick(r, ['The ' + w('tape') + ' tape: we\u2019ve heard it', 'What ' + w('tape') + ' said to the caterer', w('tape') + ' sorry for \u201csandwich incident\u201d']);
+    if (H.kind === 'lot') return pick(r, [N(H.lead) + ' takes the lot', 'Drinks are on ' + N(H.lead), N(H.lead) + ' buys a boat']);
+    if (has('sab')) return pick(r, ['Who did this to ' + w('sab') + '?', 'Sabotage in ' + v.c, 'There\u2019s a snake in this band', 'One of you did this', 'Hide your amps']);
+    if (has('stunt')) return pick(r, [w('stunt') + ' is at it again', 'Somebody fetch ' + w('stunt')]);
+    if (H.encore) return pick(r, [v.c + ' didn\u2019t want them to leave', 'Best band in Britain, for one night', 'Encore in ' + v.c, 'They\u2019re actually good now', v.c + ' loses its voice']);
+    if (H.plays <= 1) return pick(r, ['Was anyone trying?', v.c + ' wants its money back', v.c + ' has seen better buskers', 'The crowd left first']);
+    return pick(r, ['An odd night in ' + v.c, 'Something\u2019s wrong with this band', 'Half a great gig', 'It was fine, says ' + v.c, 'Nobody died in ' + v.c]);
   }
   function image(H, s) {
     const has = k => H.news.some(n => n.k === k);

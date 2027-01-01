@@ -315,14 +315,14 @@ function quips(id, s) {
     const odd = bots[H.t % bots.length]; say(odd.i, quirk(jk(id), odd.i, H.t));
     const has = k => H.news.find(n => n.k === k);
     if (has('caught') && has('caught').who !== q.i) say(q.i, o(['Really, ' + nameOf(id, has('caught').who) + '? Really?', 'I\u2019m sleeping with my bass from now on.']));
-    else if (has('liar') && H.lead !== q.i) say(q.i, o(['You looked me in the eye, ' + lead + '.', 'I\u2019m keeping a list, ' + lead + '.']));
+    else if (has('liar') && H.lead !== q.i) say(q.i, o(['You looked me in the eye, ' + lead + '.', 'I\u2019m keeping a list, ' + lead + '.', lead + ', you can sit at the back.']));
     else if (H.busted && H.lead !== q.i) say(q.i, 'I knew those numbers were wrong.');
     else if (H.kind === 'lot' && H.lead !== q.i) say(q.i, o(['Enjoy the money, ' + lead + '. Enjoy walking home, too.', '70%? For what?']));
-    else if (has('sab')) say(q.i, has('sab').who === q.i ? 'When I find out who did that, I\u2019m telling your mum.' : o(['Wasn\u2019t me.', 'Before anyone asks, I was at the bar.', 'Everyone in this van is acting very casual.']));
+    else if (has('sab')) say(q.i, has('sab').who === q.i ? 'When I find out who did that, I\u2019m telling your mum.' : o(['Wasn\u2019t me.', 'Before anyone asks, I was at the bar.', 'Everyone in this van is acting very casual.', 'Why has someone got pliers in their washbag?', 'I\u2019m not saying who. I\u2019m just looking at them.']));
     else if (H.quit.length) say(q.i, o(['Good riddance.', 'More room in the van.', 'So who\u2019s doing the high bits now?']));
-    else if (H.encore) say(q.i, o(['That was a proper gig.', 'Best one yet. Shame I hate you all.', 'See? We\u2019re good when we try.']));
-    else if (H.plays < 2) say(q.i, o(['Did any of you plug in?', 'Embarrassing.']));
-    else say(q.i, o(['Who\u2019s got the good charger?', 'Is anyone going to talk about the takings?', 'Whose turn is it to drive?']));
+    else if (H.encore) say(q.i, o(['That was a proper gig.', 'Best one yet. Shame I hate you all.', 'See? We\u2019re good when we try.', 'I nearly smiled at one of you.', 'My ears are ringing and I\u2019m not answering.']));
+    else if (H.plays < 2) say(q.i, o(['Did any of you plug in?', 'Embarrassing.', 'I saw a man doing a crossword. In the front row.', 'The bouncer asked for a refund.']));
+    else say(q.i, o(['Who\u2019s got the good charger?', 'Is anyone going to talk about the takings?', 'Whose turn is it to drive?', 'Something in this van is off, and it might be the milk.', 'Can we stop? I\u2019ve needed a wee since Camden.']));
   });
   return out;
 }
