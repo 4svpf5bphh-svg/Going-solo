@@ -2,6 +2,6 @@
   "name": "going-solo",
   "private": true,
   "type": "module",
-  "scripts": { "dev": "wrangler dev", "deploy": "wrangler deploy", "test": "node test/engine.test.mjs && node test/redact.test.mjs", "test:server": "node test/server.test.mjs" },
+  "scripts": { "dev": "wrangler dev", "deploy": "wrangler deploy", "test": "node test/engine.test.mjs && node test/redact.test.mjs", "balance": "node test/balance.mjs", "test:server": "node test/server.test.mjs" },
   "devDependencies": { "wrangler": "^4.177.0" }
 }

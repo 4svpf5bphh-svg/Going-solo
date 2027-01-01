@@ -28,13 +28,13 @@ for (;;) {
   v = await call(K[0], '/' + id, null, 'GET'); if (v.s.over === true) break; const t = v.s.t; n++;
   for (const k of K) {
     const w = await call(k, '/' + id, null, 'GET'); if (w.s.t !== t || w.s.over) break; if (!w.s.wait.includes(w.me)) continue;
-    const raw = JSON.stringify(w); assert(!raw.includes('"u":') && !raw.includes('"seed":"' + 'z'), 'no keys');
+    const raw = JSON.stringify(w); assert(!raw.includes('"u":') && !raw.includes('"seed":"' + 'z'), 'no keys'); assert.equal(raw.split('"mis":').length, 2, 'only your own mission'); assert(w.s.p[w.me].mis);
     const m = { v: (w.me + 1) % 4, s: { k: ['even', 'skim'][t % 2] }, st: 'play', b: 'sign', pl: { k: 'none' }, so: 'chat' };
     const two = await Promise.all([call(k, '/' + id + '/move', { t, m }), call(k, '/' + id + '/move', { t, m })]); assert.deepEqual(two.map(x => typeof x.s === 'object' ? 200 : x.s).sort(), [200, 409], 'a move counts once');
   }
   assert(n < 9);
 }
-assert.equal(v.s.hist.length, 6); assert(v.s.hist.some(H => 'skim' in H), 'secrets come out at the end'); assert.equal(v.ends.length, 6);
+assert.equal(v.s.hist.length, 6); assert(v.s.hist.some(H => 'skim' in H), 'secrets come out at the end'); assert(v.s.p.every(p => p.mis), 'missions come out at the end'); assert.equal(v.ends.length, 6);
 assert.equal(heard.length, 0); assert(mine.length > 10); spy.close(); ws.close();
 assert.equal((await fetch(B + '/api/band/' + id + '/say', { method: 'POST', headers: { origin: 'https://evil.example', authorization: 'Bearer ' + K[0] }, body: '{}' })).status, 403);
 const host = (await Promise.all(K.map(k => call(k, '/' + id, null, 'GET')))).findIndex(x => x.host); assert.equal((await call(K[host], '/' + id + '/scrap')).gone, 1); assert.equal((await call(K[0], '/' + id, null, 'GET')).s, 404);

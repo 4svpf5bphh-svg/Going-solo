@@ -11,7 +11,7 @@ export function redact(s, me) {
     p: s.p.map(p => {
       const mine = p.i === me;
       const o = { i: p.i, r: p.r, bot: p.bot, name: p.name, pts: p.pts, solo: p.solo, deal: p.deal, told: p.told, pledge: p.pledge, liar: p.liar, kept: p.kept };
-      if (mine) return { ...o, cash: p.cash, off: p.off, heat: p.heat, trick: p.trick, dirt: p.dirt };
+      if (mine) return { ...o, cash: p.cash, off: p.off, heat: p.heat, trick: p.trick, dirt: p.dirt, ...(p.mis && { mis: p.mis }) };
       /* The drummer's trick is untraceable, so whether it's gone is never shown */
       return { ...o, cash: p.cash - p.off, off: 0, heat: level(p), trick: p.r.id === 'engine' ? null : p.trick, dirt: p.dirt.map((d, j) => j === me ? d : 0) };
     }),

@@ -45,6 +45,21 @@ const GS = (() => {
     { id: 'signing', img: 'signing', t: 'Nobody came to the album signing', d: 'Signing autographs earns 5 Hype tonight instead of 2. Please. Anyone.', n: 'One album was signed at today\u2019s signing. It was for the lady who wanted directions.' },
     { id: 'tattoo', img: 'tattoo', t: 'A fan has had the band tattooed on his back', d: 'Whoever gets the fewest votes is the one who looks like a potato, and loses 8 Heat.', n: '' }
   ];
+  /* Version 5: everyone is dealt one of these, and nobody else hears about it until the tour's over. pay is in £k.
+     x is the name of the bandmate it's about, for the two that are about somebody. a and v say which button does it. */
+  const MISSIONS = [
+    { id: 'tip', a: 'back', v: 'tip', need: 3, pay: 60, t: 'Feed the tabloids', d: () => 'Ring the papers on 3 nights.', from: () => 'Barry at the Daily Scorcher, who pays by the fib' },
+    { id: 'follow', a: 'back', v: 'follow', need: 3, pay: 65, t: 'Private eye', d: () => 'Follow a bandmate on 3 nights.', from: () => 'Denise. She won’t say why' },
+    { id: 'gear', a: 'back', v: 'gear', need: 3, pay: 45, t: 'Health and safety', d: () => 'Guard your gear on 3 nights.', from: () => 'the insurers, who still bring up the custard' },
+    { id: 'sign', a: 'back', v: 'sign', need: 3, pay: 60, t: 'Star of the bingo hall', d: () => 'Sign autographs on 3 nights.', from: () => 'your nan, who has promised one to everybody at bingo' },
+    { id: 'books', a: 'back', v: 'books', need: 2, pay: 75, t: 'The auditor', d: () => 'Check the books on 2 nights when somebody else has the purse.', from: () => 'the taxman, who is on a day out' },
+    { id: 'purse', vote: 1, need: 2, pay: 120, t: 'Hold this for me', d: () => 'Get voted the purse on 2 nights.', from: () => 'a man called Keith, who has a carrier bag and no surname' },
+    { id: 'skim', vote: 1, a: 'split', v: 'skim', need: 1, pay: 90, t: 'Light fingers', d: () => 'Skim the purse once and get away with it.', from: () => 'your accountant, who now lives on a boat' },
+    { id: 'fan', vote: 1, who: 1, a: 'vote', need: 3, pay: 55, t: 'Secret admirer', d: x => `Vote for ${x} on 3 nights.`, from: x => `${x}’s mum, who thinks you’re lovely` },
+    { id: 'wreck', who: 1, a: 'stage', v: 'sab', need: 1, pay: 60, t: 'Nothing personal', d: x => `Sabotage ${x} on stage once and don’t get caught.`, from: () => 'the support act, who’d like a longer set' },
+    { id: 'phone', a: 'stage', v: 'phone', need: 3, pay: 60, t: 'Half asleep', d: () => 'Phone it in on 3 nights.', from: () => 'a rival band, who’ve seen you when you try' },
+    { id: 'play', a: 'stage', v: 'play', need: 5, pay: 50, t: 'Mum’s in the crowd', d: () => 'Play your heart out on 5 nights.', from: () => 'your mum, row three, with a flask' }
+  ];
   /* How the paper words things. Only the words vary: the facts and the sums never do. a and b are names, m is money. */
   const WORDS = {
     tip: [a => `mimes`, a => `can’t play, and has been using a tape since 1999`, a => `cries at adverts for gravy`, a => `travels with a pillow called Graham`, a => `has never once helped carry an amp`, a => `thinks Wolverhampton is a type of cheese`, a => `signs their own autographs, then asks for them back`, a => `wears a wig, and it’s the good one`, a => `has a rider that’s just the word “ham”`, a => `claps when the plane lands`, a => `learned every song from a ringtone`, a => `is scared of tambourines`, a => `booed their own support act, then realised it was the soundcheck`, a => `once sacked a mirror`].map(f => a => `“A source close to the band” says ${a} ${f(a)}.`),
@@ -104,17 +119,29 @@ const GS = (() => {
     return out;
   }
   function init(g) {
-    const called = g.names || names(g), v3 = g.v > 2;
+    const called = g.names || names(g), v3 = g.v > 2, mis = g.v > 4 ? missions(g.seed) : null;
     return {
       seed: g.seed, v: g.v || 1, t: 1, hype: 50, over: false, collapsed: 0, ev: events(g.seed, g.v), hist: [],
       p: ROLES.map((_, i) => {
         const r = roleOf(i, g.v);
         const s = (g.seats || {})[i];
-        return { i, r, bot: !s, name: called[i], pic: s && s.p, cash: v3 ? 40 : r.cash, pts: 0, heat: r.heat, solo: 0, deal: 0, off: 0, after: 0, trick: true, dirt: [0, 0, 0, 0], pledge: null, liar: 0, kept: 0, sabs: 0 };
+        return { i, r, bot: !s, name: called[i], pic: s && s.p, cash: v3 ? 40 : r.cash, pts: 0, heat: r.heat, solo: 0, deal: 0, off: 0, after: 0, trick: true, dirt: [0, 0, 0, 0], pledge: null, liar: 0, kept: 0, sabs: 0, ...(mis && { mis: mis[i], bonus: 0 }) };
       })
     };
   }
   const active = s => s.p.filter(p => !p.solo);
+  /* Four different missions, one each. tg is the seat it's about, n is how far they've got. */
+  function missions(seed) {
+    const r = rng(seed + ':mis'), pool = MISSIONS.slice();
+    return [0, 1, 2, 3].map(i => { const M = pool.splice(Math.floor(r() * pool.length), 1)[0], tg = (i + 1 + Math.floor(r() * 3)) % 4; return { id: M.id, n: 0, ...(M.who && { tg }) }; });
+  }
+  /* One player's mission, in words, and whether it can still be done. Only needs what that player is allowed to see. */
+  function mission(s, p) {
+    if (!p.mis) return null;
+    const M = MISSIONS.find(m => m.id === p.mis.id), x = M.who ? s.p[p.mis.tg].name : '', n = p.mis.n, done = n >= M.need, left = s.over ? 0 : NIGHTS - s.t + 1, here = active(s).length;
+    const gone = M.who && s.p[p.mis.tg].solo, few = here < (M.vote || M.id === 'books' ? 3 : ['tip', 'follow'].includes(M.id) ? 2 : 1);
+    return { id: M.id, t: M.t, d: M.d(x), from: M.from(x), a: M.a, v: M.id === 'fan' ? p.mis.tg : M.v, need: M.need, pay: M.pay, n: Math.min(n, M.need), done, dead: !done && !!(p.solo || gone || few || M.need - n > left) };
+  }
   function estimate(s) {
     const st = STOPS[s.t - 1], ev = s.ev[s.t - 1].id;
     const m = st.base * (0.55 + s.hype / 110) * (ev === 'bus' ? .8 : ev === 'merch' ? 1.25 : ev === 'dog' ? .6 : 1);
@@ -129,9 +156,10 @@ const GS = (() => {
   const ptValue = (hype, p) => hype * .18 * (p.r.id === 'shredder' ? 1.1 : 1);
   const dirtOn = (s, i) => s.dirtTotals ? s.dirtTotals[i] : s.p.reduce((n, q) => n + (q.i === i ? 0 : q.dirt[i]), 0);
   /* Final score: cash, plus album points at the band's Hype, minus what any dirt still held on you costs to hush up. */
-  const worth = (s, p) => Math.round(p.cash + (s.collapsed ? 0 : p.pts * ptValue(s.hype, p)) - DIRT * dirtOn(s, p.i));
+  const worth = (s, p) => Math.round(p.cash + (s.collapsed ? 0 : p.pts * ptValue(s.hype, p)) - DIRT * dirtOn(s, p.i)) + (p.bonus || 0);
 
-  const paper = (s, p) => worth(s, p) - p.off;
+  /* What the others can work out: no hidden cash, no mission money */
+  const paper = (s, p) => worth(s, p) - p.off - (p.bonus || 0);
   const demoCost = s => s.v > 2 ? V3.demo : 40;
   const ex = s => s.v > 2 ? V3 : { chat: 40, slag: 60, jam: 0 };
   const duel = s => s.v > 1 && active(s).length === 2;
@@ -187,6 +215,21 @@ const GS = (() => {
     m.pl = r() < .65 ? { k: 'even' } : r() < .5 && others.length > 2 ? { k: 'mate', m: m.v } : { k: 'none' };
     return m;
   }
+  /* Version 5: bots, and stand-ins, usually have a go at their mission */
+  function botQuest(s, i, m) {
+    const me = s.p[i], q = mission(s, me); if (!q || q.done || q.dead || me.solo) return m;
+    const r = rng(s.seed + ':quest:' + s.t + ':' + i), x = r();
+    if (q.a === 'vote') { if (x < .85) m.v = q.v; }
+    else if (q.a === 'split') { if (x < .7 && !duel(s)) m.s = { k: q.v }; }
+    else if (q.a === 'stage' && m.st !== 'solo') {
+      if (q.v === 'play' && x < .95) m.st = 'play';
+      if (q.v === 'phone' && x < .7 && s.hype > 22) m.st = 'phone';
+      if (q.v === 'sab' && x < .45 && s.hype > 22) { m.st = 'sab'; m.tg = me.mis.tg; }
+    } else if (q.a === 'back' && s.t > 1 && m.b !== 'tell' && x < .75) {
+      m.b = q.v; if (q.v === 'tip' || q.v === 'follow') { const o = active(s).filter(p => p.i !== i); if (!o.some(p => p.i === m.bt)) m.bt = pick(r, o).i; }
+    }
+    return m;
+  }
   /* Repairs anything illegal, so a stale or tampered move can't break a tour. */
   function tidy(s, i, m) {
     m = m && typeof m === 'object' ? { ...m } : {};
@@ -218,6 +261,7 @@ const GS = (() => {
     return o;
   }
 
+  const botTurn = (s, i) => s.v > 4 ? botQuest(s, i, botMove(s, i)) : botMove(s, i);
   function resolve(s0, moves) {
     const s = { ...s0, hist: s0.hist.slice(), p: s0.p.map(p => ({ ...p, dirt: p.dirt.slice() })) };
     const t = s.t, stop = STOPS[t - 1], ev = s.ev[t - 1], act = active(s), solos = s.p.filter(p => p.solo), r = rng(s.seed + ':n:' + t);
@@ -350,6 +394,14 @@ const GS = (() => {
       if (m.b === 'follow') { const q = mv[m.bt], ks = { even: 'split it evenly', mate: 'split it with ' + (q.s.k === 'mate' ? N(q.s.m) : ''), skim: 'skim it', lot: 'take the lot' }; H.notes[p.i].push('You followed ' + N(m.bt) + '. On stage: ' + ({ play: 'played hard', phone: 'phoned it in', sab: 'sabotaged ' + (q.tg === undefined ? '' : N(q.tg)), solo: 'quit' })[q.st] + '. Voted for ' + N(q.v) + '. With the purse, they planned to ' + ks[q.s.k] + '.' + (q.pw ? ' They also used their trick.' : '')); }
     });
 
+    /* Secret missions. Only ever mentioned to the player whose mission it is */
+    if (s.v > 4) act.forEach(p => {
+      const m = mv[p.i], q = mission(s0, s0.p[p.i]); if (q.done) return;
+      const hit = { purse: voting && p === lead, skim: p === lead && skim > 0 && !busted, fan: voting && m.v === p.mis.tg, wreck: m.st === 'sab' && m.tg === p.mis.tg && mv[m.tg].b !== 'gear', books: m.b === 'books' && p !== lead }[q.id] ?? (m.st === q.id || m.b === q.id);
+      if (!hit) return; p.mis = { ...p.mis, n: p.mis.n + 1 };
+      if (p.mis.n >= q.need) H.notes[p.i].push('Secret mission complete. ' + money(q.pay) + ' is yours when the tour ends. Say nothing. Act normal. More normal than that.');
+    });
+
     /* 8. Ex-members */
     solos.forEach(p => {
       const k = mv[p.i].so;
@@ -378,8 +430,9 @@ const GS = (() => {
     }
     if (!rem.length) { s.over = true; s.empty = t; news('end', 'There is no band left. The tour is over.'); }
     if (t >= NIGHTS) s.over = true;
+    if (s.over && s.v > 4) s.p.forEach(p => { const q = mission(s, p); if (q.done) p.bonus = q.pay; });
     H.after = s.p.map(p => ({ cash: p.cash, pts: p.pts, heat: p.heat }));
-    H.board = s.p.map(p => ({ real: worth(s, p), paper: worth(s, p) - p.off }));
+    H.board = s.p.map(p => ({ real: worth(s, p), paper: paper(s, p) }));
     H.head = headline(s, H, r); H.img = image(H, s); if (ev.img && H.img !== 'amp' && H.img !== 'car') H.img = ev.img;
     s.hist.push(H); if (!s.over) s.t = t + 1;
     return s;
@@ -413,15 +466,15 @@ const GS = (() => {
     let s = init(g);
     while (!s.over) {
       const wait = [], ms = [];
-      for (let i = 0; i < 4; i++) { let m = getMove(s.t, i); if (m === 'bot' || s.p[i].bot) m = botMove(s, i); if (m) ms[i] = m; else wait.push(i); }
+      for (let i = 0; i < 4; i++) { let m = getMove(s.t, i); if (m === 'bot' || s.p[i].bot) m = botTurn(s, i); if (m) ms[i] = m; else wait.push(i); }
       if (wait.length) { s.wait = wait; return s; }
       s = resolve(s, ms);
     }
     s.wait = []; return s;
   }
   /* The leaderboard one player sees: their own true worth, and everyone else's as far as the public record goes. */
-  const board = (s, me, was) => (was || s.p.map(p => ({ real: worth(s, p), paper: worth(s, p) - p.off }))).map((x, i) => ({ i, w: i === me ? x.real : x.paper })).sort((a, b) => b.w - a.w || a.i - b.i);
+  const board = (s, me, was) => (was || s.p.map(p => ({ real: worth(s, p), paper: paper(s, p) }))).map((x, i) => ({ i, w: i === me ? x.real : x.paper })).sort((a, b) => b.w - a.w || a.i - b.i);
   const table = s => s.p.map(p => ({ i: p.i, w: worth(s, p) })).sort((a, b) => b.w - a.w);
-  return { DAFT, roleOf, V3, demoCost, ex, BOOK, paper, duel, cosy, canTell, board, names, DIRT, dirtOn, ROLES, STOPS, EVENTS, NIGHTS, T, init, active, estimate, sabCost, dealFor, canSolo, ptValue, worth, shares, botMove, tidy, resolve, replay, table, money, rng };
+  return { MISSIONS, mission, botTurn, DAFT, roleOf, V3, demoCost, ex, BOOK, paper, duel, cosy, canTell, board, names, DIRT, dirtOn, ROLES, STOPS, EVENTS, NIGHTS, T, init, active, estimate, sabCost, dealFor, canSolo, ptValue, worth, shares, botMove, tidy, resolve, replay, table, money, rng };
 })();
 export default GS;
